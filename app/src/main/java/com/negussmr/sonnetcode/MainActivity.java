@@ -1,6 +1,10 @@
 package com.negussmr.sonnetcode;
 
 import android.app.*;
+import android.bluetooth.*;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import org.json.JSONArray;
 import android.hardware.usb.*;
 import com.hoho.android.usbserial.driver.*;
 import java.net.*;
@@ -13,6 +17,8 @@ import android.webkit.*;
 public class MainActivity extends Activity {
     private WebView web;
     private volatile boolean busy;
+    private BluetoothSocket socket;
+    private volatile java.io.OutputStream remote;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -39,6 +45,53 @@ public class MainActivity extends Activity {
     }
 
     @JavascriptInterface
+    public String btDevices() {
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 31 && checkSelfPermission("android.permission.BLUETOOTH_CONNECT") != PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread(() -> requestPermissions(new String[]{"android.permission.BLUETOOTH_CONNECT"}, 1));
+                return "[]";
+            }
+            JSONArray list = new JSONArray();
+            for (BluetoothDevice d : BluetoothAdapter.getDefaultAdapter().getBondedDevices())
+                list.put(new JSONObject().put("n", d.getName()).put("a", d.getAddress()));
+            return list.toString();
+        } catch (Exception e) {
+            return "[]";
+        }
+    }
+
+    @JavascriptInterface
+    public void btConnect(String address) {
+        new Thread(() -> {
+            try {
+                if (socket != null) socket.close();
+                socket = BluetoothAdapter.getDefaultAdapter().getRemoteDevice(address)
+                        .createRfcommSocketToServiceRecord(UUID.fromString("00001101-0000-1000-8000-00805F9B34FB"));
+                socket.connect();
+                remote = socket.getOutputStream();
+                say("Connected");
+            } catch (Exception e) {
+                say("Could not connect: " + e.getMessage());
+            }
+        }).start();
+    }
+
+    @JavascriptInterface
+    public void btSend(String text) {
+        try {
+            if (remote != null) remote.write(text.getBytes());
+        } catch (Exception e) {
+            remote = null;
+            say("Connection lost");
+        }
+    }
+
+    @JavascriptInterface
+    public void open(String url) {
+        if (url.startsWith("https://")) startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+    }
+
+    @JavascriptInterface
     public void upload(String code, int baud) {
         if (busy) return;
         busy = true;
@@ -57,11 +110,11 @@ public class MainActivity extends Activity {
                 byte[] program = compile(code);
                 say("Uploading " + program.length + " bytes…");
                 flash(usb, driver, program, baud);
-                say("✅ Uploaded. Your board is running it.");
+                say("Uploaded. Your board is running it.");
             } catch (UnknownHostException e) {
-                say("❌ No internet. Compiling needs a connection.");
+                say("No internet. Compiling needs a connection.");
             } catch (Exception e) {
-                say("❌ " + e.getMessage());
+                say("Failed: " + e.getMessage());
             } finally {
                 busy = false;
             }
