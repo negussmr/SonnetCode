@@ -18,7 +18,7 @@ for f in $T/bin/*; do ldd "$f" | awk '$2 == "=>" {print $1, $3}'; done | sort -u
 
 # headers
 cp -r "$(avr-g++ -print-file-name=include)" $T/inc/gcc
-cp -r "$(avr-g++ -print-file-name=include-fixed)" $T/inc/fixed
+cp -r "$(avr-g++ -print-file-name=include-fixed)" $T/inc/fixed || true
 cp -r /usr/avr/include $T/inc/avr
 cp -r $S/core $S/variant $T/inc/
 cp -r $S/lib/. $T/inc/lib/

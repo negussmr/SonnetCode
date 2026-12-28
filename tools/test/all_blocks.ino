@@ -83,7 +83,7 @@ void loop() {
   while ((analogRead(A0)) == (500)) {
   }
   while (digitalRead(2) != LOW) {}
-  while (true) {
+  if (millis() > 1) {
   }
   x = 0;
   y = 0.5;
@@ -114,7 +114,6 @@ void loop() {
   m1.setSpeed(200);
   m1.run(FORWARD);
   // my note
-  return;
   digitalWrite(13, HIGH);
   delayMicroseconds(10);
   digitalWrite(13, LOW);
