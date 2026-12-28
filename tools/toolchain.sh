@@ -59,7 +59,7 @@ avr-ar rcs $T/link/libarduino.a /tmp/obj/*.o
   printf '%s\n' @W@/sketch.cpp -o @W@/sketch.s
 } > $T/cc1plus.args
 printf '%s\n' -mmcu=avr5 @W@/sketch.s -o @W@/sketch.o > $T/as.args
-printf '%s\n' -mavr5 -Tdata 0x800100 --gc-sections -L@T@/link -o @W@/sketch.elf @T@/link/crtatmega328p.o @W@/sketch.o \
+printf '%s\n' -mavr5 -Tdata 0x800100 --gc-sections -T @T@/link/ldscripts/avr5.xn -o @W@/sketch.elf @T@/link/crtatmega328p.o @W@/sketch.o \
   @T@/link/libarduino.a --start-group @T@/link/libgcc.a @T@/link/libm.a @T@/link/libc.a @T@/link/libatmega328p.a --end-group > $T/ld.args
 printf '%s\n' -O binary -R .eeprom @W@/sketch.elf @W@/sketch.bin > $T/objcopy.args
 
