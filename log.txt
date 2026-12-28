@@ -1,0 +1,62 @@
+build	Pack the offline compiler and test it	﻿2026-12-28T23:08:04.5902127Z ##[group]Run for pair in arm64-v8a:linux/arm64 armeabi-v7a:linux/arm/v7; do
+build	Pack the offline compiler and test it	2026-12-28T23:08:04.5902713Z ^[[36;1mfor pair in arm64-v8a:linux/arm64 armeabi-v7a:linux/arm/v7; do^[[0m
+build	Pack the offline compiler and test it	2026-12-28T23:08:04.5903127Z ^[[36;1m  ABI=${pair%:*} P=${pair#*:}^[[0m
+build	Pack the offline compiler and test it	2026-12-28T23:08:04.5903610Z ^[[36;1m  docker run --rm --platform $P -v "$PWD:/w" alpine:3.20 sh /w/tools/toolchain.sh $ABI^[[0m
+build	Pack the offline compiler and test it	2026-12-28T23:08:04.5904935Z ^[[36;1m  docker run --rm --platform $P -v "$PWD:/w" alpine:3.20 sh /w/tools/test.sh $ABI^[[0m
+build	Pack the offline compiler and test it	2026-12-28T23:08:04.5905359Z ^[[36;1mdone^[[0m
+build	Pack the offline compiler and test it	2026-12-28T23:08:04.5926729Z shell: /usr/bin/bash -e {0}
+build	Pack the offline compiler and test it	2026-12-28T23:08:04.5927018Z env:
+build	Pack the offline compiler and test it	2026-12-28T23:08:04.5927357Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Pack the offline compiler and test it	2026-12-28T23:08:04.5927869Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Pack the offline compiler and test it	2026-12-28T23:08:04.5928309Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+build	Pack the offline compiler and test it	2026-12-28T23:08:04.5928636Z   GRADLE_USER_HOME: /home/runner/.gradle
+build	Pack the offline compiler and test it	2026-12-28T23:08:04.5928946Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+build	Pack the offline compiler and test it	2026-12-28T23:08:04.5929327Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+build	Pack the offline compiler and test it	2026-12-28T23:08:04.5929913Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+build	Pack the offline compiler and test it	2026-12-28T23:08:04.5930423Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+build	Pack the offline compiler and test it	2026-12-28T23:08:04.5930774Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+build	Pack the offline compiler and test it	2026-12-28T23:08:04.5931084Z ##[endgroup]
+build	Pack the offline compiler and test it	2026-12-28T23:08:04.6165924Z Unable to find image 'alpine:3.20' locally
+build	Pack the offline compiler and test it	2026-12-28T23:08:05.2336537Z 3.20: Pulling from library/alpine
+build	Pack the offline compiler and test it	2026-12-28T23:08:05.4335603Z 3f26bc2dec0b: Pulling fs layer
+build	Pack the offline compiler and test it	2026-12-28T23:08:05.6194625Z 3f26bc2dec0b: Download complete
+build	Pack the offline compiler and test it	2026-12-28T23:08:05.8207523Z cee42a41056b: Download complete
+build	Pack the offline compiler and test it	2026-12-28T23:08:05.8209451Z 8b093306b817: Download complete
+build	Pack the offline compiler and test it	2026-12-28T23:08:05.8224028Z 3f26bc2dec0b: Pull complete
+build	Pack the offline compiler and test it	2026-12-28T23:08:05.8691514Z Digest: sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+build	Pack the offline compiler and test it	2026-12-28T23:08:05.8693516Z Status: Downloaded newer image for alpine:3.20
+build	Pack the offline compiler and test it	2026-12-28T23:08:06.0901014Z fetch https://dl-cdn.alpinelinux.org/alpine/v3.20/main/aarch64/APKINDEX.tar.gz
+build	Pack the offline compiler and test it	2026-12-28T23:08:06.7220768Z fetch https://dl-cdn.alpinelinux.org/alpine/v3.20/community/aarch64/APKINDEX.tar.gz
+build	Pack the offline compiler and test it	2026-12-28T23:08:07.8435314Z (1/12) Installing zstd-libs (1.5.6-r0)
+build	Pack the offline compiler and test it	2026-12-28T23:08:07.8891211Z (2/12) Installing binutils-avr (2.42-r0)
+build	Pack the offline compiler and test it	2026-12-28T23:08:08.3615234Z (3/12) Installing libgcc (13.2.1_git20240309-r1)
+build	Pack the offline compiler and test it	2026-12-28T23:08:08.3703847Z (4/12) Installing gmp (6.3.0-r1)
+build	Pack the offline compiler and test it	2026-12-28T23:08:08.3858211Z (5/12) Installing isl26 (0.26-r1)
+build	Pack the offline compiler and test it	2026-12-28T23:08:08.4352155Z (6/12) Installing mpfr4 (4.2.1-r0)
+build	Pack the offline compiler and test it	2026-12-28T23:08:08.4553498Z (7/12) Installing mpc1 (1.3.1-r1)
+build	Pack the offline compiler and test it	2026-12-28T23:08:08.4627097Z (8/12) Installing libstdc++ (13.2.1_git20240309-r1)
+build	Pack the offline compiler and test it	2026-12-28T23:08:08.5150966Z (9/12) Installing gcc-avr (14.1.0-r1)
+build	Pack the offline compiler and test it	2026-12-28T23:08:11.7022728Z (10/12) Installing avr-libc (2.1.0-r5)
+build	Pack the offline compiler and test it	2026-12-28T23:08:12.4823389Z (11/12) Installing unzip (6.0-r14)
+build	Pack the offline compiler and test it	2026-12-28T23:08:12.5455099Z (12/12) Installing zip (3.0-r12)
+build	Pack the offline compiler and test it	2026-12-28T23:08:12.5632196Z Executing busybox-1.36.1-r31.trigger
+build	Pack the offline compiler and test it	2026-12-28T23:08:12.6148107Z OK: 268 MiB in 26 packages
+build	Pack the offline compiler and test it	2026-12-28T23:09:21.5039101Z arm64-v8a all_blocks.ino: 4024 bytes
+build	Pack the offline compiler and test it	2026-12-28T23:09:23.1072158Z arm64-v8a all_libraries.ino: 12012 bytes
+build	Pack the offline compiler and test it	2026-12-28T23:09:23.2736691Z Unable to find image 'alpine:3.20' locally
+build	Pack the offline compiler and test it	2026-12-28T23:09:23.6842245Z 3.20: Pulling from library/alpine
+build	Pack the offline compiler and test it	2026-12-28T23:09:23.9860951Z 70293f0413d2: Pulling fs layer
+build	Pack the offline compiler and test it	2026-12-28T23:09:24.1871383Z 70293f0413d2: Download complete
+build	Pack the offline compiler and test it	2026-12-28T23:09:24.3879523Z 2145253e0f0c: Download complete
+build	Pack the offline compiler and test it	2026-12-28T23:09:24.3888973Z 70293f0413d2: Pull complete
+build	Pack the offline compiler and test it	2026-12-28T23:09:24.4218908Z e2f47dcb462a: Download complete
+build	Pack the offline compiler and test it	2026-12-28T23:09:24.4220277Z Digest: sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+build	Pack the offline compiler and test it	2026-12-28T23:09:24.4221567Z Status: Image is up to date for alpine:3.20
+build	Pack the offline compiler and test it	2026-12-28T23:09:24.6618283Z fetch https://dl-cdn.alpinelinux.org/alpine/v3.20/main/armv7/APKINDEX.tar.gz
+build	Pack the offline compiler and test it	2026-12-28T23:09:25.3875249Z fetch https://dl-cdn.alpinelinux.org/alpine/v3.20/community/armv7/APKINDEX.tar.gz
+build	Pack the offline compiler and test it	2026-12-28T23:09:26.4249318Z ERROR: unable to select packages:
+build	Pack the offline compiler and test it	2026-12-28T23:09:26.4257624Z   avr-libc (no such package):
+build	Pack the offline compiler and test it	2026-12-28T23:09:26.4264989Z     required by: world[avr-libc]
+build	Pack the offline compiler and test it	2026-12-28T23:09:26.4265670Z   gcc-avr (no such package):
+build	Pack the offline compiler and test it	2026-12-28T23:09:26.4266119Z     required by: world[gcc-avr]
+build	Pack the offline compiler and test it	2026-12-28T23:09:26.6223399Z ##[error]Process completed with exit code 2.
