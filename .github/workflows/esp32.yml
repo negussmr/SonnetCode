@@ -1,0 +1,29 @@
+name: ESP32
+on:
+  push:
+    paths: ['esp32/**']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - uses: actions/cache@v4
+        with:
+          path: ~/.arduino15
+          key: esp32-core
+      - run: |
+          URL=https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index --additional-urls $URL
+          arduino-cli core install esp32:esp32 --additional-urls $URL
+          arduino-cli lib install ESP32Servo
+      - run: arduino-cli compile -b esp32:esp32:esp32 --output-dir out esp32/sketch > build.log 2>&1
+        continue-on-error: true
+      - run: |
+          F=out/sketch.ino.merged.bin
+          [ -f $F ] || F=build.log
+          gh release create "esp32-${GITHUB_SHA::10}" $F --prerelease --notes "ESP32 build"
+        env:
+          GH_TOKEN: ${{ github.token }}
