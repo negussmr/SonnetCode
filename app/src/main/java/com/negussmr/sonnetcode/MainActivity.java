@@ -158,8 +158,6 @@ public class MainActivity extends Activity {
                 say("Uploading " + program.length + " bytes…");
                 flash(usb, driver, program, baud);
                 say("Uploaded. Your board is running it.");
-            } catch (UnknownHostException e) {
-                say("No internet. Compiling needs a connection.");
             } catch (Exception e) {
                 say("Failed: " + e.getMessage());
             } finally {
@@ -354,27 +352,74 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> web.evaluateJavascript("status(" + JSONObject.quote(text) + ")", null));
     }
 
-    private static byte[] compile(String code) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL("https://hexi.wokwi.com/build").openConnection();
-        c.setRequestMethod("POST");
-        c.setRequestProperty("Content-Type", "application/json");
-        c.setConnectTimeout(15000);
-        c.setReadTimeout(60000);
-        c.setDoOutput(true);
-        c.getOutputStream().write(new JSONObject().put("sketch", code).toString().getBytes("UTF-8"));
-        if (c.getResponseCode() != 200) throw new Exception("Compile server error " + c.getResponseCode());
-        JSONObject reply = new JSONObject(new Scanner(c.getInputStream(), "UTF-8").useDelimiter("\\A").next());
-        byte[] image = new byte[32768];
-        Arrays.fill(image, (byte) 0xFF);
-        int end = 0;
-        for (String line : reply.optString("hex").split("\\s+")) {
-            if (!line.startsWith(":") || !line.startsWith("00", 7)) continue;
-            int count = Integer.parseInt(line.substring(1, 3), 16), at = Integer.parseInt(line.substring(3, 7), 16);
-            for (int i = 0; i < count; i++) image[at + i] = (byte) Integer.parseInt(line.substring(9 + i * 2, 11 + i * 2), 16);
-            end = Math.max(end, at + count);
+    // Compiles on the phone with the AVR compiler packed into the app (tools/toolchain.sh)
+    private byte[] compile(String code) throws Exception {
+        java.io.File tools = unpackTools(), work = new java.io.File(getCacheDir(), "build");
+        remove(work);
+        work.mkdirs();
+        try (java.io.OutputStream out = new java.io.FileOutputStream(new java.io.File(work, "sketch.cpp"))) {
+            out.write(("#include <Arduino.h>\n" + code).getBytes("UTF-8"));
         }
-        if (end == 0) throw new Exception("Compile failed:\n" + reply.optString("stderr"));
-        return Arrays.copyOf(image, end);
+        for (String tool : new String[]{"cc1plus", "as", "ld", "objcopy"}) {
+            List<String> line = new ArrayList<>();
+            line.add(getApplicationInfo().nativeLibraryDir + "/libmusl.so");
+            line.add("--library-path");
+            line.add(new java.io.File(tools, "lib").getPath());
+            line.add(new java.io.File(tools, "bin/" + tool).getPath());
+            for (String arg : new String(read(new java.io.File(tools, tool + ".args")), "UTF-8").split("\n"))
+                line.add(arg.replace("@T@", tools.getPath()).replace("@W@", work.getPath()));
+            Process process = new ProcessBuilder(line).redirectErrorStream(true).start();
+            String log = new String(drain(process.getInputStream()), "UTF-8").replace(work.getPath() + "/", "");
+            if (process.waitFor() != 0)
+                throw new Exception("Compile failed:\n" + log.substring(0, Math.min(600, log.length())));
+        }
+        byte[] program = read(new java.io.File(work, "sketch.bin"));
+        if (program.length > 32256) throw new Exception("Program too big for this board.");
+        return program;
+    }
+
+    // Unpacks the compiler the first time, and again after an app update
+    private java.io.File unpackTools() throws Exception {
+        java.io.File tools = new java.io.File(getFilesDir(), "tc"), stamp = new java.io.File(tools, "stamp");
+        String version = String.valueOf(getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime);
+        if (stamp.exists() && new String(read(stamp), "UTF-8").equals(version)) return tools;
+        say("Setting up the compiler (first time only)…");
+        remove(tools);
+        String abi = android.os.Process.is64Bit() ? "arm64-v8a" : "armeabi-v7a";
+        try (java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(getAssets().open("tc-" + abi + ".zip"))) {
+            for (java.util.zip.ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+                if (entry.isDirectory()) continue;
+                java.io.File file = new java.io.File(tools, entry.getName());
+                file.getParentFile().mkdirs();
+                try (java.io.OutputStream out = new java.io.FileOutputStream(file)) {
+                    byte[] buffer = new byte[8192];
+                    for (int n = zip.read(buffer); n >= 0; n = zip.read(buffer)) out.write(buffer, 0, n);
+                }
+            }
+        }
+        try (java.io.OutputStream out = new java.io.FileOutputStream(stamp)) {
+            out.write(version.getBytes("UTF-8"));
+        }
+        return tools;
+    }
+
+    private static byte[] drain(java.io.InputStream in) throws Exception {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        for (int n = in.read(buffer); n >= 0; n = in.read(buffer)) out.write(buffer, 0, n);
+        return out.toByteArray();
+    }
+
+    private static byte[] read(java.io.File file) throws Exception {
+        try (java.io.InputStream in = new java.io.FileInputStream(file)) {
+            return drain(in);
+        }
+    }
+
+    private static void remove(java.io.File file) {
+        java.io.File[] inside = file.listFiles();
+        if (inside != null) for (java.io.File child : inside) remove(child);
+        file.delete();
     }
 
     // STK500v1, the protocol of the Uno and Nano bootloaders

@@ -10,5 +10,7 @@ android {
         versionCode 1
         versionName '1.0'
     }
+    // the bundled compiler's loader has to be a real file on the phone
+    packaging { jniLibs { useLegacyPackaging = true } }
 }
 dependencies { implementation 'com.github.mik3y:usb-serial-for-android:3.7.0' }

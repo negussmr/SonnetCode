@@ -69,8 +69,9 @@ nav[hidden],#lab[hidden],#sim[hidden]{display:none}
 #lab input[type=range]{width:100%}
 #arm{width:4px;height:36px;margin:0 auto 6px;background:var(--ac);transform-origin:bottom center}
 #mon{min-height:70px;max-height:30vh;white-space:pre-wrap}
-.dpad{display:grid;grid-template-columns:repeat(3,72px);gap:10px;justify-content:center;margin-top:12px}
-.dpad button{height:68px;touch-action:none;user-select:none;-webkit-user-select:none}
+.dpad{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:12px}
+.fb,.lr{display:flex;gap:8px}.fb{flex-direction:column}
+.dpad button{width:68px;height:68px;padding:0;touch-action:none;user-select:none;-webkit-user-select:none}
 #pal{width:min(48vw,260px);padding-left:6px;padding-right:6px;font-size:13px}
 #cats{max-height:28vh;overflow:auto}
 body:has(#pal.open:not([hidden])){padding-left:min(48vw,260px)}
@@ -83,10 +84,9 @@ body:has(#pal.open) .blk input{width:5em}
 .grab{display:flex;justify-content:space-between;touch-action:none;cursor:grab}.grab button{padding:0 4px}
 .part select,.part input,.part [data-hold]{width:100%;font-size:12px;padding:2px}
 [data-hold]{touch-action:none;user-select:none;-webkit-user-select:none}
-.lamp{height:30px;margin-top:4px;border-radius:6px;text-align:center}
-.lamp.motor{width:30px;margin:4px auto;border:4px solid var(--line);border-top-color:var(--ac);border-radius:50%}
-.spin{animation:sp .6s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
-.lamp i{display:block;width:4px;height:26px;margin:auto;background:var(--ac);transform-origin:bottom}
+.pr{display:flex;gap:4px;align-items:center;margin-top:2px}.pr select{flex:1;min-width:0}
+.pic{width:48px;height:48px;flex:none}.part{padding:2px 4px}.part input[type=range]{display:block;height:18px;margin:0}.pic svg{display:block;width:100%;height:100%;overflow:visible}
+.spin{transform-origin:45px 30px;animation:sp .6s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 .blk input[type=color]{width:46px;height:30px;padding:0;vertical-align:middle}
 .blk .file{display:inline-block;background:#eaffff;border-radius:99px;padding:3px 10px}.blk .file input{display:none}
 .thumb{display:block;max-width:120px;max-height:90px;margin-top:6px;border-radius:6px}
@@ -540,7 +540,7 @@ document.addEventListener('click',e=>{
   if(a=='run')runSim();
   if(a=='pystop'){if(window.Sk)Sk.execLimit=1;return}
   if(a=='gh'){gh={repo:$('ghr').value.trim(),token:$('ght').value.trim()};msg='Saved'}
-  if(a=='addp')parts.push({t:x,p:{LED:13,Button:2,Buzzer:8,Servo:9,Knob:14,Distance:10,Motor:5}[x],x:90+parts.length%2*124,y:Math.min(340,(parts.length>>1)*88),v:x=='Knob'?500:100});
+  if(a=='addp')parts.push({t:x,p:{LED:13,Button:2,Buzzer:8,Servo:9,Knob:14,Distance:10,Motor:5}[x],x:90+parts.length%2*124,y:Math.min(312,(parts.length>>1)*104),v:x=='Knob'?500:100});
   if(a=='rmp')parts.splice(+x,1);
   if(a=='btoff'&&window.Android)Android.btDisconnect();
   if(a=='bot')robot();
@@ -610,27 +610,38 @@ document.addEventListener('change',e=>{
     const w=where(t.dataset.id);if(w){snap();w.n.v[+t.dataset.j]=c.toDataURL(f.type=='image/png'?'image/png':'image/jpeg',.82);save();draw()}};
   img.src=URL.createObjectURL(f);
 });
-let S=null,osc=null,held=false;const EXT={};
+let S=null,osc=null;const EXT={};
 $('home').innerHTML=ic('menu');$('open').innerHTML=ic('blocks')+' Blocks';$('shut').innerHTML=ic('x')+' Close';
 const KINDS=['LED','Button','Buzzer','Servo','Knob','Distance','Motor'];
 $('lab').innerHTML=`<div id="sim"><div class="row"><button data-a="run" class="on">Run my blocks</button><button data-a="stop">Stop</button></div>
 <div class="row">${KINDS.map(k=>`<button data-a="addp" data-x="${k}">+ ${k}</button>`).join('')}</div><div id="bench"></div><p class="mut">Drag a part by its name and pick its pin.</p><div class="b" id="act">Press Run.</div><pre id="mon"></pre></div>
-<div id="rc" class="b"><b>Remote</b> <span id="bts" class="mut">Not connected</span><div class="row"><button data-a="bt" class="on">Connect</button><button data-a="btoff">Disconnect</button><button data-a="bot">Make robot program</button></div>Speed 0 to 9<input type="range" id="spd" max="9" value="7"><pre id="rx"></pre><div id="devs" class="row"></div><div class="dpad"><span></span><button data-c="F" aria-label="Forward">${ic('up')}</button><span></span><button data-c="L" aria-label="Left">${ic('left')}</button><button data-c="S">Stop</button><button data-c="R" aria-label="Right">${ic('right')}</button><span></span><button data-c="B" aria-label="Back">${ic('down')}</button></div></div>`;
+<div id="rc" class="b"><b>Remote</b> <span id="bts" class="mut">Not connected</span><div class="row"><button data-a="bt" class="on">Connect</button><button data-a="btoff">Disconnect</button><button data-a="bot">Make robot program</button></div>Speed 0 to 9<input type="range" id="spd" max="9" value="7"><pre id="rx"></pre><div id="devs" class="row"></div><div class="dpad"><div class="fb"><button data-c="F" aria-label="Forward">${ic('up')}</button><button data-c="B" aria-label="Back">${ic('down')}</button></div><button data-c="S">Stop</button><div class="lr"><button data-c="L" aria-label="Left">${ic('left')}</button><button data-c="R" aria-label="Right">${ic('right')}</button></div></div></div>`;
 const hush=()=>{if(osc){try{osc.stop()}catch(e){}osc=null}};
 const PINS=[2,3,4,5,6,7,8,9,10,11,12,13,14,15,16],pn=p=>p>13?'A'+(p-14):p,yy=p=>16+PINS.indexOf(p)*26;
 const level=p=>{if(S&&S.mode[p]==1)return S.pin[p]?1:0;const b=parts.find(q=>q.t=='Button'&&q.p==p);return b?(b.d?0:1):S&&S.mode[p]==2?1:0};
 const dist=()=>+(parts.find(q=>q.t=='Distance')?.v??100);
+const legs=(...x)=>x.map(v=>`<path d="M${v} 44v18" stroke="#c9d1d9" stroke-width="2.5"/>`).join('');
+const ART={
+LED:`${legs(26,38)}<g class="glow"><path d="M18 40V22a14 14 0 0128 0v18z" fill="#22d3ee"/></g><rect x="15" y="39" width="34" height="6" rx="2" fill="#0e9fb8"/><path d="M26 40V30l5-4M38 40V26l-6 2" stroke="#e2e8f0" stroke-width="1.5" fill="none"/><path d="M23 30v-8a9 9 0 016-9" stroke="#fff" stroke-width="3" fill="none" opacity=".7"/>`,
+Button:`<path d="M15 20H6v-4M49 20h9v-4M15 44H6v4M49 44h9v4" stroke="#c9d1d9" stroke-width="3" fill="none"/><rect x="12" y="12" width="40" height="40" rx="4" fill="#aeb7c2" stroke="#6b7280" stroke-width="1.5"/><g fill="#4b5563"><circle cx="18" cy="18" r="2.5"/><circle cx="46" cy="18" r="2.5"/><circle cx="18" cy="46" r="2.5"/><circle cx="46" cy="46" r="2.5"/></g><circle cx="32" cy="32" r="13" fill="#111827"/><circle class="cap" cx="32" cy="32" r="10" fill="#374151" stroke="#6b7280"/>`,
+Buzzer:`${legs(24,40)}<circle cx="32" cy="27" r="24" fill="#0b0d10" stroke="#4b5563" stroke-width="2"/><circle cx="32" cy="27" r="18" fill="#1f2937"/><circle cx="32" cy="27" r="5" fill="#000" stroke="#6b7280"/><text x="45" y="22" fill="#e5e7eb" font-size="11" text-anchor="middle">+</text><text class="say" x="32" y="44" fill="#67e8f9" font-size="9" text-anchor="middle"></text>`,
+Servo:`<path d="M10 50q-8 2-8 12" stroke="#f97316" stroke-width="2" fill="none"/><path d="M13 52q-6 3-6 11" stroke="#dc2626" stroke-width="2" fill="none"/><path d="M16 54q-4 3-4 10" stroke="#78350f" stroke-width="2" fill="none"/><rect x="2" y="32" width="60" height="7" rx="2" fill="#1d4ed8"/><circle cx="6" cy="35.500" r="1.800" fill="#0f172a"/><circle cx="58" cy="35.500" r="1.800" fill="#0f172a"/><rect x="10" y="24" width="44" height="32" rx="3" fill="#2563eb" stroke="#93c5fd"/><rect x="16" y="41" width="32" height="10" rx="1" fill="#e2e8f0"/><text x="32" y="48.500" fill="#1e3a8a" font-size="7" text-anchor="middle">SG90</text><circle cx="23" cy="24" r="10" fill="#1d4ed8" stroke="#93c5fd"/><g class="arm"><path d="M19 24l2-21a2 2 0 014 0l2 21a4 4 0 01-8 0z" fill="#f8fafc" stroke="#94a3b8"/><g fill="#94a3b8"><circle cx="23" cy="8" r="1"/><circle cx="23" cy="13" r="1"/></g></g><circle cx="23" cy="24" r="2.500" fill="#9ca3af"/>`,
+Knob:`${legs(20,32,44)}<rect x="8" y="8" width="48" height="40" rx="6" fill="#1e40af" stroke="#60a5fa"/><circle cx="32" cy="28" r="17" fill="#cbd5e1" stroke="#64748b" stroke-width="2"/><g class="arm"><circle cx="32" cy="28" r="12" fill="#e5e7eb" stroke="#475569" stroke-dasharray="2 2" stroke-width="2"/><path d="M32 28V17" stroke="#111827" stroke-width="3"/></g>`,
+Distance:`${legs(23,29,35,41)}<rect x="0" y="12" width="64" height="34" rx="3" fill="#1e5aa8" stroke="#60a5fa"/><g fill="#d1d5db" stroke="#6b7280" stroke-width="2"><circle cx="17" cy="29" r="13"/><circle cx="47" cy="29" r="13"/></g><g fill="#374151" stroke="#111827"><circle cx="17" cy="29" r="8"/><circle cx="47" cy="29" r="8"/></g><path d="M12 26h10M11 29h12M12 32h10M42 26h10M41 29h12M42 32h10" stroke="#9ca3af" stroke-width=".8"/><rect x="28" y="14" width="8" height="4" rx="2" fill="#d1d5db"/><text x="32" y="44" fill="#fff" font-size="5" text-anchor="middle">HC-SR04</text>`,
+Motor:`<path d="M8 22C0 18 2 8 10 6" stroke="#dc2626" stroke-width="2" fill="none"/><path d="M10 26C-3 28-2 46 6 52" stroke="#111827" stroke-width="2" fill="none"/><rect x="4" y="18" width="16" height="24" rx="5" fill="#cbd5e1" stroke="#64748b"/><rect x="16" y="16" width="34" height="28" rx="4" fill="#facc15" stroke="#a16207"/><path d="M22 16v28" stroke="#a16207"/><g class="wheel"><circle cx="45" cy="30" r="18" fill="#111827" stroke="#374151" stroke-width="3" stroke-dasharray="4 2"/><circle cx="45" cy="30" r="11" fill="#facc15"/><path d="M45 19v22M34 30h22" stroke="#a16207" stroke-width="3"/><circle cx="45" cy="30" r="3.500" fill="#f8fafc"/></g>`};
 function wires(){$('wires').innerHTML=parts.map(q=>`<path d="M62 ${yy(q.p)}C${q.x-30} ${yy(q.p)} 70 ${q.y+14} ${q.x} ${q.y+14}"/>`).join('')}
 function bench(){
-  $('bench').innerHTML='<svg id="wires"></svg><div class="board">'+PINS.map(p=>`<span style="top:${yy(p)-9}px">${pn(p)}</span>`).join('')+'</div>'+parts.map((q,i)=>`<div class="part" style="left:${q.x}px;top:${q.y}px"><div class="grab" data-part="${i}">${q.t}<button data-a="rmp" data-x="${i}" aria-label="Remove">${ic('x')}</button></div><select data-pin="${i}">${PINS.map(p=>`<option value="${p}"${p==q.p?' selected':''}>${pn(p)}</option>`).join('')}</select>${q.t=='Knob'||q.t=='Distance'?`<input type="range" data-val="${i}" max="${q.t=='Knob'?1023:200}" value="${q.v}">`:q.t=='Button'?`<button data-hold="${i}">Hold to press</button>`:`<div class="lamp${q.t=='Motor'?' motor':''}" id="v${i}"></div>`}</div>`).join('');
+  $('bench').innerHTML='<svg id="wires"></svg><div class="board">'+PINS.map(p=>`<span style="top:${yy(p)-9}px">${pn(p)}</span>`).join('')+'</div>'+parts.map((q,i)=>{q.y=Math.min(q.y,312);return`<div class="part" style="left:${q.x}px;top:${q.y}px"><div class="grab" data-part="${i}">${q.t}<button data-a="rmp" data-x="${i}" aria-label="Remove">${ic('x')}</button></div><div class="pr"><div class="pic" id="v${i}"><svg viewBox="0 0 64 64" role="img" aria-label="${q.t}">${ART[q.t]}</svg></div><select data-pin="${i}">${PINS.map(p=>`<option value="${p}"${p==q.p?' selected':''}>${pn(p)}</option>`).join('')}</select></div>${q.t=='Knob'||q.t=='Distance'?`<input type="range" data-val="${i}" max="${q.t=='Knob'?1023:200}" value="${q.v}">`:q.t=='Button'?`<button data-hold="${i}">Hold to press</button>`:''}</div>`}).join('');
   wires();paint();
 }
 function paint(){
-  parts.forEach((q,i)=>{const e=$('v'+i);if(!e)return;const v=S&&S.mode[q.p]==1?(S.pin[q.p]||0)/255:0;
-    if(q.t=='LED'){e.style.background=`rgba(103,232,249,${v||.08})`;e.style.boxShadow=`0 0 ${v*24}px #67e8f9`}
-    else if(q.t=='Buzzer')e.textContent=S&&S.tone&&S.tp==q.p?S.tone:v?'on':'quiet';
-    else if(q.t=='Motor')e.className='lamp motor'+(v?' spin':'');
-    else e.innerHTML=`<i style="transform:rotate(${(S&&S.sp==q.p?S.servo:90)-90}deg)"></i>`});
+  parts.forEach((q,i)=>{const e=$('v'+i);if(!e)return;const v=S&&S.mode[q.p]==1?(S.pin[q.p]||0)/255:0,part=c=>e.querySelector('.'+c);
+    if(q.t=='LED'){const g=part('glow');g.style.opacity=.3+.7*v;g.style.filter=v?`drop-shadow(0 0 ${v*10}px #67e8f9)`:''}
+    else if(q.t=='Buzzer')part('say').textContent=S&&S.tone&&S.tp==q.p?S.tone:v?'on':'quiet';
+    else if(q.t=='Motor')part('wheel').classList.toggle('spin',v>0);
+    else if(q.t=='Servo')part('arm').setAttribute('transform',`rotate(${(S&&S.sp==q.p?S.servo:90)-90} 23 24)`);
+    else if(q.t=='Knob')part('arm').setAttribute('transform',`rotate(${q.v/1023*270-135} 32 28)`);
+    else if(q.t=='Button')part('cap').setAttribute('r',q.d?8:10)});
   if(!S)return;
   $('act').textContent='Motors: '+(Object.entries(S.m).map(e=>e.join(' ')).join(', ')||'stopped')+'. Buzzer: '+(S.tone||'off');
   $('mon').textContent=S.log;
@@ -672,19 +683,21 @@ function runSim(){
   paint();
 }
 const send=c=>{if(window.Android)Android.btSend(c);if(S&&S.on)S.bt.push(c)};
-document.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-c]');if(b){held=true;send(b.dataset.c);beep(520)}});
-const release=()=>{if(held){held=false;send('S')}};
+// one entry per finger, so both thumbs can be down: the newest direction wins
+const held=new Map();
+document.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-c]');if(!b)return;const c=b.dataset.c;if(c=='S')held.clear();else held.set(e.pointerId,c);send(c);beep(520)});
+const release=e=>{if(held.delete(e.pointerId))send([...held.values()].pop()||'S')};
 document.addEventListener('pointerup',release);document.addEventListener('pointercancel',release);
 let pd=null;
 document.addEventListener('pointerdown',e=>{
   const h=e.target.closest('[data-part]'),b=e.target.closest('[data-hold]');
-  if(b)parts[b.dataset.hold].d=true;
+  if(b){parts[b.dataset.hold].d=true;paint()}
   if(h&&!e.target.closest('button')){const q=parts[h.dataset.part];pd={q,el:h.parentElement,dx:e.clientX-q.x,dy:e.clientY-q.y}}
 });
-document.addEventListener('pointermove',e=>{if(!pd)return;const q=pd.q;q.x=Math.max(80,Math.min($('bench').clientWidth-120,e.clientX-pd.dx));q.y=Math.max(0,Math.min(340,e.clientY-pd.dy));pd.el.style.left=q.x+'px';pd.el.style.top=q.y+'px';wires()});
-const endPart=()=>{if(pd)save();pd=null;for(const q of parts)q.d=false};
+document.addEventListener('pointermove',e=>{if(!pd)return;const q=pd.q;q.x=Math.max(80,Math.min($('bench').clientWidth-120,e.clientX-pd.dx));q.y=Math.max(0,Math.min(312,e.clientY-pd.dy));pd.el.style.left=q.x+'px';pd.el.style.top=q.y+'px';wires()});
+const endPart=()=>{if(pd)save();pd=null;if(parts.some(q=>q.d)){for(const q of parts)q.d=false;paint()}};
 document.addEventListener('pointerup',endPart);document.addEventListener('pointercancel',endPart);
 document.addEventListener('change',e=>{const i=e.target.dataset.pin;if(i!==undefined){parts[i].p=+e.target.value;wires();paint();save()}});
-document.addEventListener('input',e=>{const t=e.target;if(t.dataset.val!==undefined){parts[t.dataset.val].v=+t.value;save()}if(t.id=='spd')send(t.value)});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset.val!==undefined){parts[t.dataset.val].v=+t.value;paint();save()}if(t.id=='spd')send(t.value)});
 draw();
 </script></body></html>

@@ -14,6 +14,17 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.7' }
+      - uses: arduino/setup-arduino-cli@v2
+      - uses: docker/setup-qemu-action@v3
+      - name: Fetch Arduino core and libraries
+        run: sh tools/fetch.sh
+      - name: Pack the offline compiler and test it
+        run: |
+          for pair in arm64-v8a:linux/arm64 armeabi-v7a:linux/arm/v7; do
+            ABI=${pair%:*} P=${pair#*:}
+            docker run --rm --platform $P -v "$PWD:/w" alpine:3.20 sh /w/tools/toolchain.sh $ABI
+            docker run --rm --platform $P -v "$PWD:/w" alpine:3.20 sh /w/tools/test.sh $ABI
+          done
       - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
