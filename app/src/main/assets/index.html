@@ -284,8 +284,8 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const fields=s=>s.match(RE)||[];
 const dflt=f=>{const v=f.slice(1,-1);if(v=='@image')return'';return f[0]=='{'?v.split(',')[0]:f[0]=='<'?v.split(':')[0]:v};
-let P={s:[],l:[]},done={},mute=false,T='l',hist=[],cat=0,tab=7,ex=-1,msg='',ac,C=[],shade='#22d3ee',size=15,baud=115200,fresh='',old=51,drag=null,dragged=false,lang='ino',W={web:{s:[],l:[]},py:{s:[],l:[]}},gh={repo:'',token:''},parts=[],pyOut='Press Run.',pyBusy=false;
-try{const d=JSON.parse(localStorage.sonnet);P=d.P||P;W.web=d.web||W.web;W.py=d.py||W.py;gh=d.gh||gh;parts=d.parts||parts;done=d.done||done;mute=!!d.mute;C=d.C||C;shade=d.shade||shade;size=d.size||size;baud=d.baud||baud;old=d.N||51}catch(e){}
+let F={},P={s:[],l:[]},done={},mute=false,T='l',hist=[],cat=0,tab=7,ex=-1,msg='',ac,C=[],shade='#22d3ee',size=15,baud=115200,fresh='',old=51,drag=null,dragged=false,lang='ino',W={web:{s:[],l:[]},py:{s:[],l:[]}},gh={repo:'',token:''},parts=[],pyOut='Press Run.',pyBusy=false;
+try{const d=JSON.parse(localStorage.sonnet);P=d.P||P;W.web=d.web||W.web;W.py=d.py||W.py;gh=d.gh||gh;parts=d.parts||parts;done=d.done||done;mute=!!d.mute;C=d.C||C;F=d.F||F;shade=d.shade||shade;size=d.size||size;baud=d.baud||baud;old=d.N||51}catch(e){}
 for(const d of B)if(CATS[d.c]=='Remote'){d.top='#include <SoftwareSerial.h>\nSoftwareSerial bt(10, 11);\nchar cmd = 0;';d.init='bt.begin(9600);'}
 const WEB=`Layout
 box color [#0b2530] padding [16]~<div style="background:$1;padding:$2px;border-radius:12px">¦</div>
@@ -346,11 +346,55 @@ define <greet>~def $1():
 call [greet]~$1()
 comment [note]~# $1
 python line [pass]~$1`;
-for(const[lg,src]of[['web',WEB],['py',PY]])for(const l of src.split('\n')){const i=l.indexOf('~');if(i<0){if(!CATS.includes(l))CATS.push(l);sec=CATS.indexOf(l)}else B.push({c:sec,lang:lg,label:l.slice(0,i),code:l.slice(i+1)})}
+const WEB2=`Layout
+card~<div style="border:1px solid #8884;border-radius:14px;padding:14px;margin:10px 0">¦</div>
+grid [3] columns~<div style="display:grid;grid-template-columns:repeat($1,1fr);gap:10px">¦</div>
+section named [about]~<section id="$1">¦</section>
+menu link [About] jumps to [about]~<a href="#$2" style="margin-right:12px">$1</a>
+tap to open [More]~<details><summary>$1</summary>¦</details>
+Tables & forms
+table~<table border="1" cellpadding="8" style="border-collapse:collapse">¦</table>
+table row~<tr>¦</tr>
+table cell [Item]~<td>$1</td>
+numbered list~<ol>¦</ol>
+text box [Your name]~<p><input placeholder="$1"></p>
+big text box [Message]~<p><textarea placeholder="$1"></textarea></p>
+checkbox [I agree]~<label><input type="checkbox"> $1</label>
+progress [60] %~<progress value="$1" max="100"></progress>
+Code
+counter named [score]~<b id="$1">0</b>
+button [+1] adds [1] to counter [score]~<button onclick="const c=document.getElementById('$3');c.textContent=+c.textContent+ +'$2'">$1</button>
+custom CSS [h1{color:teal}]~<style>$1</style>
+custom JavaScript [alert('hi')]~<script>$1</script>`;
+const PY2=`Text
+<t> = upper case of [name]~$1 = str($2).upper()
+<t> = join [name] and [name]~$1 = str($2) + str($3)
+<n> = length of text [name]~$1 = len(str($2))
+<words> = split [name] by [ ]~$1 = str($2).split("$3")
+Math
+<x> = square root of [16]~$1 = math.sqrt($2)
+<x> = round [3.7]~$1 = round($2)
+<x> = total of [items]~$1 = sum($2)
+<x> = biggest in [items]~$1 = max($2)
+<x> = smallest in [items]~$1 = min($2)
+Lists
+sort <items>~$1.sort()
+remove last from <items>~$1.pop()
+<item> = random item from [items]~$1 = random.choice($2)
+<d> = empty dictionary~$1 = {}
+in <d> set [name] to [1]~$1["$2"] = $3
+Control
+if [x] is in [items]~if $1 in $2:
+repeat forever~while True:
+Functions
+define <add> with inputs [a, b]~def $1($2):
+give back [a + b]~return $1
+<r> = call [add] with [1, 2]~$1 = $2($3)`;
+for(const[lg,src]of[['web',WEB],['py',PY],['web',WEB2],['py',PY2]])for(const l of src.split('\n')){const i=l.indexOf('~');if(i<0){if(!CATS.includes(l))CATS.push(l);sec=CATS.indexOf(l)}else B.push({c:sec,lang:lg,label:l.slice(0,i),code:l.slice(i+1)})}
 const N=B.length;CATS.push('My Blocks');
 const reg=u=>{const n=u.lib||'My Blocks';if(!CATS.includes(n))CATS.push(n);B.push({...u,c:CATS.indexOf(n)})};C.forEach(reg);
 (function fix(l){for(const n of l){if(n.b>=old)n.b+=N-old;fix(n.k)}})(P.s.concat(P.l));
-let st;const save=()=>{W[lang]=P;clearTimeout(st);st=setTimeout(()=>{try{localStorage.sonnet=JSON.stringify({P:W.ino,web:W.web,py:W.py,done,mute,C,shade,size,baud,N,gh,parts})}catch(e){}},250)};
+let st;const save=()=>{W[lang]=P;clearTimeout(st);st=setTimeout(()=>{try{localStorage.sonnet=JSON.stringify({P:W.ino,web:W.web,py:W.py,done,mute,C,F,shade,size,baud,N,gh,parts})}catch(e){}},250)};
 const snap=()=>{hist.push(JSON.stringify(P));if(hist.length>20)hist.shift()};
 function beep(f,t=0){if(mute)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+t;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.12,s);g.gain.exponentialRampToValueAtTime(.001,s+.12);o.connect(g);g.connect(ac.destination);o.start(s);o.stop(s+.13)}catch(e){}}
 function find(id,list,parent){for(const n of list){if(n.i==id)return{n,list,parent};const r=find(id,n.k,n.i);if(r)return r}}
@@ -379,7 +423,7 @@ function other(){
     const a=fields(d.label).map((f,j)=>{const v=String(n.v[j]);
       if(f=='[@image]'){if(!v)warn.add('Choose a picture for the picture block.');return v}
       if(f[0]=='<')return ident(v);
-      if(!py)return c=='$1'?v:esc(v);
+      if(!py)return c=='$1'||/^<(script|style)>\$1/.test(c)?v:esc(v);
       if(c.includes('"$'+(j+1)+'"'))return v.replace(/\\/g,'\\\\').replace(/"/g,'\\"');
       return v.trim()||dflt(f)});
     const[open,close]=c.split('¦'),pad=(py?'    ':'  ').repeat(depth);
@@ -387,7 +431,7 @@ function other(){
     if(box(d))out+='\n'+(walk(n.k,depth+1)||(py?pad+'    pass':''))+(close?'\n'+pad+close:'');
     return out}).filter(Boolean).join('\n')};
   const body=walk(P.l,py?0:1);
-  const code=py?(body.includes('random.')?'import random\n':'')+(body.includes('time.sleep')?'import time\n':'')+body+'\n'
+  const code=py?(body.includes('math.')?'import math\n':'')+(body.includes('random.')?'import random\n':'')+(body.includes('time.sleep')?'import time\n':'')+body+'\n'
     :'<!doctype html>\n<html>\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>My page</title>\n<style>body{font-family:system-ui,sans-serif;margin:0;padding:16px;line-height:1.5}img{max-width:100%}</style>\n</head>\n<body>\n'+body+'\n</body>\n</html>\n';
   return{code,warn:[...warn]};
 }
@@ -405,23 +449,24 @@ async function runPy(){
 }
 function gen(raw){
   if(lang!='ino')return other();
-  const vars=new Map(),locals=new Set(),used=[],warn=new Set(),tops=new Set(),inits=new Set();
+  const vars=new Map(),locals=new Set(),used=[],warn=new Set(),tops=new Set(),inits=new Set(),files={};
   function walk(list,depth,inLoop){
     let prev=false,out='';const pad='  '.repeat(depth);
     for(const n of list){
       const d=B[n.b],c=d.code;
       if(c.startsWith('else')&&!prev){warn.add('An “else” block needs an “if” directly above it, so it was left out.');continue}
       if(c=='break;'&&!inLoop){warn.add('“break” only works inside a loop, so it was left out.');continue}
-      prev=/^(else )?if/.test(c);if(d.top)d.top.split('\n').forEach(x=>tops.add(x));if(d.init)inits.add(d.init);
+      prev=/^(else )?if/.test(c);if(d.top)d.top.split('\n').forEach(x=>tops.add(x));if(d.init)inits.add(d.init);Object.assign(files,F[d.lib]);
       const a=fields(d.label).map((f,j)=>{
         const raw=String(n.v[j]);
         if(c.includes('"$'+(j+1)+'"'))return raw.replace(/\\/g,'\\\\').replace(/"/g,'\\"');
         let v=raw.trim()||dflt(f);
         if(f[0]=='<'){v=ident(v);const t=f.slice(1,-1).split(':')[1];if(t==='')locals.add(v);else if(!vars.has(v))vars.set(v,t||'int')}
         else if(c.startsWith('//'))v=v.replace(/\\/g,'');
-        else if(f[0]=='[')used.push(v);
+        else if(f[0]=='['&&!F[d.lib])used.push(v);
         return v});
       const line=c.replace(/\$(\d|D)/g,(m,x)=>x=='D'?depth:a[x-1]??m);
+      if(line.startsWith('@top ')){tops.add(line.slice(5));continue}
       out+=pad+line.replace(/\n/g,'\n'+pad)+'\n';
       if(c.endsWith('{'))out+=walk(n.k,depth+1,inLoop||/^(for|while)/.test(c))+pad+'}\n';
     }
@@ -443,10 +488,11 @@ function gen(raw){
   if(!raw&&baud=='esp32'){
     code=code.replace(/\bA([0-5])\b/g,(m,i)=>[34,35,32,33,39,36][i]).replace(/1023/g,'4095').replace('* 500.0 / 1024.0','* 330.0 / 4096.0').replace(/\* 5\.0 \//g,'* 3.3 /').replace('<SoftwareSerial.h>','<BluetoothSerial.h>').replace('SoftwareSerial bt(10, 11);','BluetoothSerial bt;').replace('bt.begin(9600);','bt.begin("Sonnetcode");').replace('<Servo.h>','<ESP32Servo.h>');
     if(code.includes('LED_BUILTIN'))code='#define LED_BUILTIN 2\n'+code;
+    if(Object.keys(files).length)warn.add('Libraries added by link upload on Uno / Nano only.');
     if(code.includes('AFMotor'))warn.add('The motor shield does not work on ESP32. Use the drive 2 motors block.');
     if(/(pinMode|digitalWrite|digitalRead|analogWrite|tone)\((6|7|8|9|10|11)\b/.test(code))warn.add('On ESP32, pins 6 to 11 are used by its memory. Pick other pins.');
   }
-  return{code,warn:[...warn]};
+  return{code,files,warn:[...warn]};
 }
 const hi=c=>c.replace(/(\/\/.*|"(?:\\.|[^"\\\n])*")|\b(void|int|long|float|unsigned|if|else|for|while|return|break)\b|\b(\d+(?:\.\d+)?)\b|[&<>"]/g,(m,q,k,d)=>q?'<i>'+esc(q)+'</i>':k?'<b>'+m+'</b>':d?'<u>'+m+'</u>':esc(m));
 function block(n){
@@ -472,7 +518,7 @@ function draw(){
     h=g.warn.map(w=>`<p class="warn">${ic('warn')} ${esc(w)}</p>`).join('')+`<div class="row">${lang=='ino'?'<button data-a="flash" class="on">Upload to board</button>':''}<button data-a="save">Save file</button><button data-a="copy">Copy code</button>${window.Android?'<button data-a="share">Share</button>':''}</div><p role="status" style="white-space:pre-wrap">${esc(msg)}</p>${lang=='web'?'<div class="b">To put it online: save index.html, upload it to a new GitHub repo, then open Settings, Pages, pick branch main and Save.</div>':''}<pre>${hi(g.code.replace(/data:[^"]{80,}/g,'data:(picture)'))}</pre>`;
   }else if(tab==3){
     const pick=(k,list,cur)=>list.map(([v,n])=>`<button data-a="${k}" data-x="${v}" class="${v==cur?'on':''}">${n}</button>`).join('');
-    h=`<div class="b"><b>ESP32 upload</b><p class="mut">Your GitHub repo and a token with Contents read and write.</p><input id="ghr" style="width:100%" placeholder="negussmr/repo-name" value="${esc(gh.repo)}"><input id="ght" type="password" style="width:100%" placeholder="token" value="${esc(gh.token)}"><button data-a="gh">Save</button> ${msg}</div><div class="b"><b>Libraries</b>${[...new Set([...LIBS.map(l=>l.name),...C.filter(u=>u.lib&&!u.x).map(u=>u.lib)])].map(n=>`<div class="row" style="justify-content:space-between;margin-top:6px">${esc(n)}<button data-a="lib" data-x="${esc(n)}" class="${installed(n)?'':'on'}">${installed(n)?'Remove':'Add'}</button></div>`).join('')}<p class="mut">Download more: paste a library link or its JSON.</p><textarea id="lib" rows="2" placeholder="https://…/library.json"></textarea><button data-a="get" class="on">Download</button><p role="status">${esc(msg)}</p></div><div class="b"><b>Cyan shade</b><div class="row">${['#22d3ee','#67e8f9','#2dd4bf','#38bdf8','#00e5ff'].map(v=>`<button aria-label="${v}" data-a="shade" data-x="${v}" class="${v==shade?'pick':''}" style="background:${v};width:44px;height:36px"></button>`).join('')}</div></div>
+    h=`<div class="b"><b>ESP32 upload</b><p class="mut">Your GitHub repo and a token with Contents read and write.</p><input id="ghr" style="width:100%" placeholder="negussmr/repo-name" value="${esc(gh.repo)}"><input id="ght" type="password" style="width:100%" placeholder="token" value="${esc(gh.token)}"><button data-a="gh">Save</button> ${msg}</div><div class="b"><b>Libraries</b>${[...new Set([...LIBS.map(l=>l.name),...C.filter(u=>u.lib&&!u.x).map(u=>u.lib)])].map(n=>`<div class="row" style="justify-content:space-between;margin-top:6px">${esc(n)}<button data-a="lib" data-x="${esc(n)}" class="${installed(n)?'':'on'}">${installed(n)?'Remove':'Add'}</button></div>`).join('')}<p class="mut">Download more: paste a library link or its JSON.</p><textarea id="lib" rows="2" placeholder="GitHub repo link or library.json link"></textarea><button data-a="get" class="on">Download</button><p role="status">${esc(msg)}</p></div><div class="b"><b>Cyan shade</b><div class="row">${['#22d3ee','#67e8f9','#2dd4bf','#38bdf8','#00e5ff'].map(v=>`<button aria-label="${v}" data-a="shade" data-x="${v}" class="${v==shade?'pick':''}" style="background:${v};width:44px;height:36px"></button>`).join('')}</div></div>
 <div class="b"><b>Text size</b><div class="row">${pick('size',[[13,'Small'],[15,'Medium'],[18,'Large']],size)}</div></div>
 <div class="b"><b>Board</b><div class="row">${pick('baud',[[115200,'Uno / Nano'],[57600,'Old Nano / 5V Pro Mini'],['esp32','ESP32']],baud)}</div></div>
 <div class="b"><b>Make your own block</b><p class="mut">In the name, [13] makes a box. In the code, $1 is that box.</p><input id="mkL" style="width:100%" placeholder="light pin [13]"><textarea id="mkC" rows="4" placeholder="digitalWrite($1, HIGH);"></textarea><button data-a="mk" class="on">Make block</button><p>${msg}</p>${C.map((u,i)=>u.x||u.lib?'':`<div class="row">${esc(u.label)} <button data-a="rm" data-x="${i}">Delete</button></div>`).join('')}</div>`;
@@ -492,15 +538,50 @@ function copy(s){
   const t=document.createElement('textarea');t.value=s;document.body.append(t);t.select();document.execCommand('copy');t.remove();
 }
 function status(t){msg=t;$('bts').textContent=t;if(tab==1)draw()}
-function install(l){for(const[label,code]of l.blocks){const u={lib:l.name,label,code,top:l.top,init:l.init};C.push(u);reg(u)}$('items').dataset.c=''}
+function install(l){if(l.files)F[l.name]=l.files;else delete F[l.name];for(const[label,code]of l.blocks){const u={lib:l.name,label,code,top:l.top,init:l.init};C.push(u);reg(u)}$('items').dataset.c=''}
 function uninstall(name){C.forEach((u,i)=>{if(u.lib==name){u.x=1;B[N+i].x=1}});$('items').dataset.c=''}
 const installed=name=>C.some(u=>u.lib==name&&!u.x);
+const GH=/github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/;
+async function get(u){const r=await fetch(u);if(!r.ok)throw Error('Fetch failed ('+r.status+')');return r.text()}
+async function github(o,r){
+  const tree=JSON.parse(await get(`https://api.github.com/repos/${o}/${r}/git/trees/HEAD?recursive=1`)).tree,src=tree.some(f=>f.path.startsWith('src/')),files={};
+  for(const{path:p}of tree){
+    if(!/\.(h|hpp|cpp|c)$/.test(p)||(src?!p.startsWith('src/'):p.includes('/')))continue;
+    if(p.endsWith('.c'))throw Error('.c files are not supported yet');
+    files[src?p.slice(4):p]=await get(`https://raw.githubusercontent.com/${o}/${r}/HEAD/${p}`)}
+  return{name:r,files,...parse(files)};
+}
+function parse(files){
+  const blocks=[],heads=Object.keys(files).filter(f=>/\.(h|hpp)$/.test(f)).sort();
+  for(const h of heads){
+    const s=files[h].replace(/\/\*[\s\S]*?\*\/|\/\/.*/g,'');
+    for(const m of s.matchAll(/typedef\s+void\s*\(\s*\*\s*(\w+)\s*\)\s*\(([^)]*)\)/g))blocks.push([`function for ${m[1]}: [void my${m[1]}(${m[2]}) { }]`,'@top $1']);
+    for(const m of s.matchAll(/\bclass\s+(\w+)[^;{]*\{/g)){
+      const cls=m[1],obj='my'+cls,start=m.index+m[0].length;let j=start,d=1,made=false,was;
+      for(;j<s.length&&d;j++)d+=s[j]=='{'?1:s[j]=='}'?-1:0;
+      let body=s.slice(start,j-1);do{was=body;body=body.replace(/\{[^{}]*\}/g,';')}while(was!=body);
+      for(const part of body.split(/\bpublic\s*:/).slice(1))for(const line of part.split(/\b(?:private|protected)\s*:/)[0].split(';')){
+        const f=line.match(/^\s*([\w:<>*&\s]*?)(~?\b\w+)\s*\(([^()]*)\)/);
+        if(!f||/~|operator|static|template/.test(f[0]))continue;
+        const ret=f[1].replace(/\b(virtual|inline|explicit|const)\b/g,'').trim(),fn=f[2];
+        const args=f[3].split(',').filter(p=>!p.includes('=')&&p.trim()!='void').map(p=>(p.trim().match(/\w+$/)||[''])[0]).filter(Boolean).join(', ');
+        const box=args?` ( [${args}] )`:'';
+        if(fn==cls){made=true;blocks.push([`new ${cls} named [${obj}]${box}`,`@top ${cls} $1${args?'($2)':''};`])}
+        else if(!ret||ret=='void')blocks.push([`[${obj}] ${fn}${box}`,`$1.${fn}(${args?'$2':''});`]);
+        else if(!/[<>*&]/.test(ret))blocks.push([`<${fn}Out:${ret}> = [${obj}] ${fn}${box}`,`$1 = $2.${fn}(${args?'$3':''});`]);
+      }
+      if(!made)blocks.push([`new ${cls} named [${obj}]`,`@top ${cls} $1;`]);
+    }
+  }
+  if(!blocks.length)throw Error('No C++ class found');
+  return{top:heads.map(x=>'#include "'+x+'"').join('\n'),blocks};
+}
 async function download(){
   const t=$('lib').value.trim();
-  try{const l=JSON.parse(t.startsWith('http')?await(await fetch(t)).text():t);
+  try{const l=GH.test(t)?await github(...t.match(GH).slice(1)):JSON.parse(t.startsWith('http')?await get(t):t);
     if(typeof l.name!='string'||!l.blocks.every(b=>typeof b[0]=='string'&&typeof b[1]=='string'))throw 0;
     uninstall(l.name);install(l);msg='Installed '+l.name}
-  catch(e){msg='Could not load that library. Check the link or JSON.'}
+  catch(e){msg='Could not load that library. '+(e.message||'Check the link or JSON.')}
   save();draw()}
 function robot(){
   setLang('ino');snap();P={s:[],l:[]};const at=t=>B.findIndex(d=>!d.lang&&d.label.startsWith(t));
@@ -534,7 +615,7 @@ document.addEventListener('click',e=>{
   if(a=='baud')baud=x=='esp32'?x:+x;
   if(a=='mk'){const l=$('mkL').value.trim().replaceAll('~',' '),c=$('mkC').value.trim();if(l&&c){C.push({label:l,code:c});reg(C[C.length-1]);$('items').dataset.c='';msg='Added to My Blocks'}else msg='Give it a name and some code'}
   if(a=='rm'){C[x].x=1;B[N+ +x].x=1;$('items').dataset.c=''}
-  if(a=='flash'){const g=gen();if(baud=='esp32'){if(!window.Android)msg='Upload works in the installed app.';else if(g.warn.length)msg='Fix the warnings first.';else if(!gh.repo||!gh.token)msg='Add your repo and token under Libraries and settings.';else{msg='Starting…';Android.uploadEsp(g.code,gh.repo,gh.token)}}else if(!window.Android)msg='Upload works in the installed Android app, not in this preview.';else if(g.warn.length)msg='Fix the warnings first.';else{msg='Starting…';Android.upload(g.code,baud)}}
+  if(a=='flash'){const g=gen();if(baud=='esp32'){if(!window.Android)msg='Upload works in the installed app.';else if(g.warn.length)msg='Fix the warnings first.';else if(!gh.repo||!gh.token)msg='Add your repo and token under Libraries and settings.';else{msg='Starting…';Android.uploadEsp(g.code,gh.repo,gh.token)}}else if(!window.Android)msg='Upload works in the installed Android app, not in this preview.';else if(g.warn.length)msg='Fix the warnings first.';else{msg='Starting…';Android.upload(g.code,baud,JSON.stringify(g.files))}}
   if(a=='lib'){if(installed(x))uninstall(x);else install(LIBS.find(l=>l.name==x))}
   if(a=='get')download();
   if(a=='run')runSim();

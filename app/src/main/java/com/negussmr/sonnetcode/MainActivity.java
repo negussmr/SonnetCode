@@ -139,7 +139,7 @@ public class MainActivity extends Activity {
     }
 
     @JavascriptInterface
-    public void upload(String code, int baud) {
+    public void upload(String code, int baud, String files) {
         if (busy) return;
         busy = true;
         new Thread(() -> {
@@ -154,7 +154,7 @@ public class MainActivity extends Activity {
                     throw new Exception("Allow USB access, then tap Upload again.");
                 }
                 say("Compiling…");
-                byte[] program = compile(code);
+                byte[] program = compile(code, files);
                 say("Uploading " + program.length + " bytes…");
                 flash(usb, driver, program, baud);
                 say("Uploaded. Your board is running it.");
@@ -353,29 +353,56 @@ public class MainActivity extends Activity {
     }
 
     // Compiles on the phone with the AVR compiler packed into the app (tools/toolchain.sh)
-    private byte[] compile(String code) throws Exception {
+    private byte[] compile(String code, String files) throws Exception {
         java.io.File tools = unpackTools(), work = new java.io.File(getCacheDir(), "build");
         remove(work);
         work.mkdirs();
         try (java.io.OutputStream out = new java.io.FileOutputStream(new java.io.File(work, "sketch.cpp"))) {
             out.write(("#include <Arduino.h>\n" + code).getBytes("UTF-8"));
         }
-        for (String tool : new String[]{"cc1plus", "as", "ld", "objcopy"}) {
+        List<String> units = new ArrayList<>();
+        units.add("sketch");
+        JSONObject lib = new JSONObject(files);
+        for (Iterator<String> it = lib.keys(); it.hasNext(); ) {
+            String name = it.next();
+            if (name.contains("..")) continue;
+            java.io.File file = new java.io.File(work, name);
+            file.getParentFile().mkdirs();
+            try (java.io.OutputStream out = new java.io.FileOutputStream(file)) {
+                out.write(lib.getString(name).getBytes("UTF-8"));
+            }
+            if (name.endsWith(".cpp")) units.add(name.substring(0, name.length() - 4));
+        }
+        for (String unit : units) {
+            run(tools, work, "cc1plus", unit, units);
+            run(tools, work, "as", unit, units);
+        }
+        run(tools, work, "ld", "sketch", units);
+        run(tools, work, "objcopy", "sketch", units);
+        byte[] program = read(new java.io.File(work, "sketch.bin"));
+        if (program.length > 32256) throw new Exception("Program too big for this board.");
+        return program;
+    }
+
+    private void run(java.io.File tools, java.io.File work, String tool, String unit, List<String> units) throws Exception {
             List<String> line = new ArrayList<>();
             line.add(getApplicationInfo().nativeLibraryDir + "/libmusl.so");
             line.add("--library-path");
             line.add(new java.io.File(tools, "lib").getPath());
             line.add(new java.io.File(tools, "bin/" + tool).getPath());
             for (String arg : new String(read(new java.io.File(tools, tool + ".args")), "UTF-8").split("\n"))
-                line.add(arg.replace("@T@", tools.getPath()).replace("@W@", work.getPath()));
+                {
+                String a = arg.replace("@T@", tools.getPath());
+                for (String end : new String[]{".cpp", ".s", ".o"})
+                    if (a.equals("@W@/sketch" + end)) a = "@W@/" + unit + end;
+                line.add(a.replace("@W@", work.getPath()));
+                if (tool.equals("ld") && arg.equals("@W@/sketch.o"))
+                    for (String extra : units.subList(1, units.size())) line.add(work.getPath() + "/" + extra + ".o");
+            }
             Process process = new ProcessBuilder(line).redirectErrorStream(true).start();
             String log = new String(drain(process.getInputStream()), "UTF-8").replace(work.getPath() + "/", "");
             if (process.waitFor() != 0)
                 throw new Exception("Compile failed:\n" + log.substring(0, Math.min(600, log.length())));
-        }
-        byte[] program = read(new java.io.File(work, "sketch.bin"));
-        if (program.length > 32256) throw new Exception("Program too big for this board.");
-        return program;
     }
 
     // Unpacks the compiler the first time, and again after an app update
