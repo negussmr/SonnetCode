@@ -1,3 +1,6 @@
 tools/src/
 app/src/main/jniLibs/
 app/src/main/assets/tc-*.zip
+app/src/main/assets/fw-esp32.bin
+out/
+firmware/sonnetvm/build/

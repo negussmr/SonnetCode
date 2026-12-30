@@ -153,6 +153,7 @@ public class MainActivity extends Activity {
                             new Intent("sonnetcode.USB").setPackage(getPackageName()), PendingIntent.FLAG_IMMUTABLE));
                     throw new Exception("Allow USB access, then tap Upload again.");
                 }
+                monitorStop();
                 say("Compiling…");
                 byte[] program = compile(code, files);
                 say("Uploading " + program.length + " bytes…");
@@ -173,29 +174,99 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) { }
     }
 
-    // ESP32: compile with the repo's GitHub workflow, then flash over USB
+    private volatile boolean monitoring;
+    private volatile UsbSerialPort monitorPort;
+    private Thread monitorThread;
+
+    private UsbSerialDriver board(UsbManager usb) throws Exception {
+        List<UsbSerialDriver> found = UsbSerialProber.getDefaultProber().findAllDrivers(usb);
+        if (found.isEmpty()) throw new Exception("No board found. Connect it with a USB OTG cable.");
+        UsbSerialDriver driver = found.get(0);
+        if (!usb.hasPermission(driver.getDevice())) {
+            usb.requestPermission(driver.getDevice(), PendingIntent.getBroadcast(this, 0,
+                    new Intent("sonnetcode.USB").setPackage(getPackageName()), PendingIntent.FLAG_IMMUTABLE));
+            throw new Exception("Allow USB access, then try again.");
+        }
+        return driver;
+    }
+
+    // Serial monitor: shows what the board prints over USB
     @JavascriptInterface
-    public void uploadEsp(String code, String repo, String token) {
+    public synchronized void monitor(int baud) {
+        monitorStop();
+        monitoring = true;
+        monitorThread = new Thread(() -> {
+            UsbSerialPort port = null;
+            try {
+                UsbManager usb = (UsbManager) getSystemService(USB_SERVICE);
+                UsbSerialDriver driver = board(usb);
+                port = driver.getPorts().get(0);
+                port.open(usb.openDevice(driver.getDevice()));
+                port.setParameters(baud, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE);
+                port.setDTR(true);
+                port.setRTS(true);
+                monitorPort = port;
+                say("Monitor open at " + baud);
+                byte[] in = new byte[256];
+                while (monitoring) {
+                    int n = port.read(in, 200);
+                    if (n <= 0) continue;
+                    String text = new String(in, 0, n, "UTF-8");
+                    runOnUiThread(() -> web.evaluateJavascript("serial(" + JSONObject.quote(text) + ")", null));
+                }
+            } catch (Exception e) {
+                if (monitoring) say("Monitor: " + e.getMessage());
+            } finally {
+                monitorPort = null;
+                try {
+                    if (port != null) port.close();
+                } catch (Exception ignored) { }
+            }
+        });
+        monitorThread.start();
+    }
+
+    @JavascriptInterface
+    public synchronized void monitorStop() {
+        monitoring = false;
+        if (monitorThread != null) {
+            try {
+                monitorThread.join(1500);
+            } catch (InterruptedException ignored) { }
+            monitorThread = null;
+        }
+    }
+
+    @JavascriptInterface
+    public void serialSend(String text) {
+        UsbSerialPort port = monitorPort;
+        if (port == null) {
+            say("Press Start first.");
+            return;
+        }
+        try {
+            port.write(text.getBytes("UTF-8"), 1000);
+        } catch (Exception e) {
+            say("Send failed");
+        }
+    }
+
+    // ESP32, offline: install the Sonnetcode firmware once, then send programs to it
+    @JavascriptInterface
+    public void uploadProgram(String program) {
         if (busy) return;
         busy = true;
         new Thread(() -> {
             try {
+                monitorStop();
                 UsbManager usb = (UsbManager) getSystemService(USB_SERVICE);
-                List<UsbSerialDriver> found = UsbSerialProber.getDefaultProber().findAllDrivers(usb);
-                if (found.isEmpty()) throw new Exception("No board found. Connect the ESP32 with a USB OTG cable.");
-                UsbSerialDriver driver = found.get(0);
-                if (!usb.hasPermission(driver.getDevice())) {
-                    usb.requestPermission(driver.getDevice(), PendingIntent.getBroadcast(this, 0,
-                            new Intent("sonnetcode.USB").setPackage(getPackageName()), PendingIntent.FLAG_IMMUTABLE));
-                    throw new Exception("Allow USB access, then tap Upload again.");
-                }
-                byte[] image = compileEsp(code, repo, token);
-                UsbSerialPort port = driver.getPorts().get(0);
-                port.open(usb.openDevice(driver.getDevice()));
-                try {
-                    flashEsp(port, image);
-                } finally {
-                    port.close();
+                UsbSerialDriver driver = board(usb);
+                byte[] code = android.util.Base64.decode(program, android.util.Base64.DEFAULT);
+                say("Uploading");
+                if (!deliver(usb, driver, code, true)) {
+                    say("First time on this ESP32: installing Sonnetcode, about 2 minutes.");
+                    install(usb, driver);
+                    if (!deliver(usb, driver, code, true)) throw new Exception("The ESP32 did not answer.");
                 }
                 say("Uploaded. Your ESP32 is running it.");
             } catch (Exception e) {
@@ -206,56 +277,63 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    private static byte[] request(String method, String url, String token, String accept, String body) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setRequestMethod(method);
-        c.setRequestProperty("Authorization", "Bearer " + token);
-        c.setRequestProperty("Accept", accept);
-        if (body != null) {
-            c.setDoOutput(true);
-            c.getOutputStream().write(body.getBytes("UTF-8"));
+    private void install(UsbManager usb, UsbSerialDriver driver) throws Exception {
+        byte[] image;
+        try (java.io.InputStream in = getAssets().open("fw-esp32.bin")) {
+            image = drain(in);
+        } catch (java.io.IOException e) {
+            throw new Exception("This APK was built without the ESP32 firmware.");
         }
-        int status = c.getResponseCode();
-        if (status == 404) return null;
-        if (status >= 300) throw new Exception("GitHub error " + status + ". Check the token.");
-        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-        byte[] buffer = new byte[8192];
-        try (java.io.InputStream in = c.getInputStream()) {
-            for (int n = in.read(buffer); n >= 0; n = in.read(buffer)) out.write(buffer, 0, n);
+        UsbSerialPort port = driver.getPorts().get(0);
+        port.open(usb.openDevice(driver.getDevice()));
+        try {
+            flashEsp(port, image);
+        } finally {
+            port.close();
         }
-        return out.toByteArray();
     }
 
-    private static JSONObject json(String method, String url, String token, String body) throws Exception {
-        byte[] reply = request(method, url, token, "application/vnd.github+json", body);
-        return reply == null ? null : new JSONObject(new String(reply, "UTF-8"));
-    }
-
-    private byte[] compileEsp(String code, String repo, String token) throws Exception {
-        String api = "https://api.github.com/repos/" + repo, file = api + "/contents/esp32/sketch/sketch.ino";
-        String sketch = code + "\n// " + System.currentTimeMillis() + "\n";
-        JSONObject body = new JSONObject().put("message", "ESP32 sketch from Sonnetcode")
-                .put("content", android.util.Base64.encodeToString(sketch.getBytes("UTF-8"), android.util.Base64.NO_WRAP));
-        JSONObject old = json("GET", file, token, null);
-        if (old != null) body.put("sha", old.getString("sha"));
-        JSONObject saved = json("PUT", file, token, body.toString());
-        if (saved == null) throw new Exception("Repo not found. Use the form owner/name.");
-        String tag = "esp32-" + saved.getJSONObject("commit").getString("sha").substring(0, 10);
-        for (int seconds = 10; seconds <= 600; seconds += 10) {
-            Thread.sleep(10000);
-            say("Compiling on GitHub, " + seconds + " s");
-            JSONObject release = json("GET", api + "/releases/tags/" + tag, token, null);
-            if (release == null) continue;
-            JSONArray assets = release.getJSONArray("assets");
-            for (int i = 0; i < assets.length(); i++) {
-                JSONObject asset = assets.getJSONObject(i);
-                byte[] data = request("GET", asset.getString("url"), token, "application/octet-stream", null);
-                if (asset.getString("name").endsWith(".bin")) return data;
-                String log = new String(data, "UTF-8");
-                throw new Exception("Compile error:\n" + log.substring(Math.max(0, log.length() - 600)));
+    // Restarts the board, waits for Sonnetcode to say SC1, then sends the program
+    private static boolean deliver(UsbManager usb, UsbSerialDriver driver, byte[] code, boolean esp) throws Exception {
+        UsbSerialPort port = driver.getPorts().get(0);
+        port.open(usb.openDevice(driver.getDevice()));
+        try {
+            port.setParameters(115200, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE);
+            port.setDTR(false);
+            port.setRTS(esp);
+            Thread.sleep(100);
+            if (esp) {
+                port.setRTS(false);
+            } else {
+                port.setDTR(true);
+                port.setRTS(true);
             }
+            if (!await(port, "SC1", 4000)) return false;
+            byte[] packet = new byte[code.length + 5];
+            packet[0] = 0x7E;
+            packet[1] = 'S';
+            packet[2] = 'C';
+            packet[3] = (byte) code.length;
+            packet[4] = (byte) (code.length >> 8);
+            System.arraycopy(code, 0, packet, 5, code.length);
+            port.write(packet, 5000);
+            if (!await(port, "OK", 8000)) throw new Exception("The board did not save the program.");
+            return true;
+        } finally {
+            port.close();
         }
-        throw new Exception("Timed out. Check the Actions tab on GitHub.");
+    }
+
+    private static boolean await(UsbSerialPort port, String word, int ms) throws Exception {
+        StringBuilder seen = new StringBuilder();
+        byte[] in = new byte[64];
+        long until = System.currentTimeMillis() + ms;
+        while (System.currentTimeMillis() < until) {
+            int n = port.read(in, 100);
+            if (n > 0) seen.append(new String(in, 0, n, "ISO-8859-1"));
+            if (seen.indexOf(word) >= 0) return true;
+        }
+        return false;
     }
 
     private static byte[] words(int... values) {
@@ -399,8 +477,6 @@ public class MainActivity extends Activity {
                 if (tool.equals("ld") && arg.equals("@W@/sketch.o"))
                     for (String extra : units.subList(1, units.size())) line.add(work.getPath() + "/" + extra + ".o");
             }
-            // lets a library include its own headers as <Name.h>
-            if (tool.equals("cc1plus")) line.add("-I" + work.getPath());
             Process process = new ProcessBuilder(line).redirectErrorStream(true).start();
             String log = new String(drain(process.getInputStream()), "UTF-8").replace(work.getPath() + "/", "");
             if (process.waitFor() != 0)

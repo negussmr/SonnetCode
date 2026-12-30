@@ -7,14 +7,11 @@ android {
         applicationId 'com.negussmr.sonnetcode'
         minSdk 24
         targetSdk 34
-        versionCode 1
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
         versionName '1.0'
     }
-    // same key every build, so updates install over the old app
-    signingConfigs { debug {
-        storeFile file('sonnetcode.p12'); storeType 'pkcs12'
-        storePassword 'sonnetcode'; keyAlias 'sonnetcode'; keyPassword 'sonnetcode'
-    } }
+    // one fixed key, so a new version installs over the old one and keeps your blocks
+    signingConfigs { debug { storeFile file('sonnet.keystore'); storePassword 'sonnetcode'; keyAlias 'sonnet'; keyPassword 'sonnetcode' } }
     // the bundled compiler's loader has to be a real file on the phone
     packaging { jniLibs { useLegacyPackaging = true } }
 }
