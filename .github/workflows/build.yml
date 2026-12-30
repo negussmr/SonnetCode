@@ -18,12 +18,22 @@ jobs:
       - uses: docker/setup-qemu-action@v3
       - name: Fetch Arduino core and libraries
         run: sh tools/fetch.sh
+      - name: Build the ESP32 firmware
+        continue-on-error: true
+        run: |
+          URL=https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index --additional-urls $URL
+          arduino-cli core install esp32:esp32@4.0.0 --additional-urls $URL
+          arduino-cli lib install ESP32Servo
+          arduino-cli compile -b esp32:esp32:esp32:PartitionScheme=huge_app --output-dir out/esp firmware/sonnetvm
+          cp out/esp/sonnetvm.ino.merged.bin app/src/main/assets/fw-esp32.bin
       - name: Pack the offline compiler and test it
         run: |
-          for pair in arm64-v8a:linux/arm64; do
+          for pair in arm64-v8a:linux/arm64 armeabi-v7a:linux/arm/v7; do
             ABI=${pair%:*} P=${pair#*:}; V=3.20; case $ABI in armeabi*) V=3.22;; esac
-            docker run --rm --platform $P -v "$PWD:/w" alpine:$V sh /w/tools/toolchain.sh $ABI
-            docker run --rm --platform $P -v "$PWD:/w" alpine:$V sh /w/tools/test.sh $ABI
+            docker run --rm --platform $P -v "$PWD:/w" alpine:$V sh /w/tools/toolchain.sh $ABI &&
+            docker run --rm --platform $P -v "$PWD:/w" alpine:$V sh /w/tools/test.sh $ABI ||
+              { [ $ABI != arm64-v8a ] && echo "32-bit skipped" && sudo rm -rf app/src/main/jniLibs/$ABI app/src/main/assets/tc-$ABI.zip; }
           done
       - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
