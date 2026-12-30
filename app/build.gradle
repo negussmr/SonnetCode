@@ -10,6 +10,11 @@ android {
         versionCode 1
         versionName '1.0'
     }
+    // same key every build, so updates install over the old app
+    signingConfigs { debug {
+        storeFile file('sonnetcode.p12'); storeType 'pkcs12'
+        storePassword 'sonnetcode'; keyAlias 'sonnetcode'; keyPassword 'sonnetcode'
+    } }
     // the bundled compiler's loader has to be a real file on the phone
     packaging { jniLibs { useLegacyPackaging = true } }
 }

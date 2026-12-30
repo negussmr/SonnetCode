@@ -399,6 +399,8 @@ public class MainActivity extends Activity {
                 if (tool.equals("ld") && arg.equals("@W@/sketch.o"))
                     for (String extra : units.subList(1, units.size())) line.add(work.getPath() + "/" + extra + ".o");
             }
+            // lets a library include its own headers as <Name.h>
+            if (tool.equals("cc1plus")) line.add("-I" + work.getPath());
             Process process = new ProcessBuilder(line).redirectErrorStream(true).start();
             String log = new String(drain(process.getInputStream()), "UTF-8").replace(work.getPath() + "/", "");
             if (process.waitFor() != 0)

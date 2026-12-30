@@ -11,6 +11,9 @@ body{margin:0;color:var(--fg);font:15px/1.5 system-ui,sans-serif;background:line
 header,.row,nav,#hud{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 header{padding:14px;background:radial-gradient(120% 100% at 0 0,#22d3ee33,transparent 70%)}
 h1{flex:1;margin:0;font:30px Petch,sans-serif;letter-spacing:.04em;text-shadow:0 0 18px var(--ac)}
+header{container-type:inline-size}h1{min-width:0;font-size:clamp(14px,8cqi,30px)}
+.ex pre{overflow:auto;max-height:50vh}
+@container (max-width:220px){h1 small{display:none}}
 h1 small{display:block;font:12px system-ui;color:var(--mut);text-shadow:none;letter-spacing:0}
 #hud{width:100%;font-family:Petch,sans-serif;color:var(--ac)}
 #hud div{flex:1;height:7px;background:#22d3ee22;border-radius:9px;overflow:hidden}
@@ -202,7 +205,7 @@ turn right at [180]~m1.setSpeed($1);^m2.setSpeed($1);^m1.run(FORWARD);^m2.run(BA
 stop driving~m1.run(RELEASE);^m2.run(RELEASE);
 sweep servo from [0] to [180]~for (int a = $1; a <= $2; a++) { servo.write(a); delay(15); }
 Robot
-drive 2 motors {forward,backward,left,right,stop} pins [4] [5] [12] [13]~drive2("$1", $2, $3, $4, $5);
+drive 2 motors {forward,backward,left,right,stop} pins [5] [6] [9] [3]~drive2("$1", $2, $3, $4, $5);
 follow line with motor shield: left sensor [2] right [3] speed [150]~m1.setSpeed($3);^m2.setSpeed($3);^m1.run(digitalRead($1) == HIGH ? BACKWARD : FORWARD);^m2.run(digitalRead($2) == HIGH ? BACKWARD : FORWARD);
 <line> = line sensor on pin [2]~$1 = digitalRead($2);
 Remote
@@ -244,7 +247,7 @@ const EX=[
 ['Remote robot','Read the remote command. If it sent F drive forward. If it sent S stop.',['if (bt.available()) cmd = bt.read();~cmd == \'F\') {~drive2("forward"~cmd == \'S\') {~drive2("stop"']]];
 const LIBS=[
 {name:'EEPROM memory',top:'#include <EEPROM.h>',blocks:[['save [0] at address [0]','EEPROM.update($2, $1);'],['<saved> = read address [0]','$1 = EEPROM.read($2);']]},
-{name:'Bluetooth HC-05',top:'#include <SoftwareSerial.h>\nSoftwareSerial bt(10, 11);',init:'bt.begin(9600);',blocks:[['bluetooth send text [Hello]','bt.println("$1");'],['bluetooth send value [millis()]','bt.println($1);'],['if bluetooth has data','if (bt.available() > 0) {'],['<c> = bluetooth read','$1 = bt.read();']]},
+{name:'Bluetooth HC-05',top:'#include <SoftwareSerial.h>\nSoftwareSerial bt(A2, A3);',init:'bt.begin(9600);',blocks:[['bluetooth send text [Hello]','bt.println("$1");'],['bluetooth send value [millis()]','bt.println($1);'],['if bluetooth has data','if (bt.available() > 0) {'],['<c> = bluetooth read','$1 = bt.read();']]},
 {name:'I2C Wire',top:'#include <Wire.h>',init:'Wire.begin();',blocks:[['I2C send [0] to address [8]','Wire.beginTransmission($2);\nWire.write($1);\nWire.endTransmission();'],['I2C request 1 byte from [8]','Wire.requestFrom($1, 1);']]},
 {name:'LCD 16x2',top:'#include <LiquidCrystal.h>\nLiquidCrystal lcd(12, 11, 5, 4, 3, 2);',init:'lcd.begin(16, 2);',blocks:[['LCD print text [Hello]','lcd.print("$1");'],['LCD print value [millis()]','lcd.print($1);'],['LCD cursor column [0] row [1]','lcd.setCursor($1, $2);'],['LCD clear','lcd.clear();']]},
 {name:'Stepper',top:'#include <Stepper.h>\nStepper stepper(2048, 8, 10, 9, 11);',blocks:[['stepper speed [10] rpm','stepper.setSpeed($1);'],['stepper move [512] steps','stepper.step($1);']]},
@@ -257,10 +260,10 @@ const HELP2=`void drive2(String d, int a, int b, int c, int e) {
   pinMode(b, OUTPUT);
   pinMode(c, OUTPUT);
   pinMode(e, OUTPUT);
-  digitalWrite(a, d == "forward" || d == "right");
-  digitalWrite(b, d == "backward" || d == "left");
-  digitalWrite(c, d == "forward" || d == "left");
-  digitalWrite(e, d == "backward" || d == "right");
+  analogWrite(a, (d == "forward" || d == "right") * driveSpeed);
+  analogWrite(b, (d == "backward" || d == "left") * driveSpeed);
+  analogWrite(c, (d == "forward" || d == "left") * driveSpeed);
+  analogWrite(e, (d == "backward" || d == "right") * driveSpeed);
 }
 
 `;
@@ -286,7 +289,7 @@ const fields=s=>s.match(RE)||[];
 const dflt=f=>{const v=f.slice(1,-1);if(v=='@image')return'';return f[0]=='{'?v.split(',')[0]:f[0]=='<'?v.split(':')[0]:v};
 let F={},P={s:[],l:[]},done={},mute=false,T='l',hist=[],cat=0,tab=7,ex=-1,msg='',ac,C=[],shade='#22d3ee',size=15,baud=115200,fresh='',old=51,drag=null,dragged=false,lang='ino',W={web:{s:[],l:[]},py:{s:[],l:[]}},gh={repo:'',token:''},parts=[],pyOut='Press Run.',pyBusy=false;
 try{const d=JSON.parse(localStorage.sonnet);P=d.P||P;W.web=d.web||W.web;W.py=d.py||W.py;gh=d.gh||gh;parts=d.parts||parts;done=d.done||done;mute=!!d.mute;C=d.C||C;F=d.F||F;shade=d.shade||shade;size=d.size||size;baud=d.baud||baud;old=d.N||51}catch(e){}
-for(const d of B)if(CATS[d.c]=='Remote'){d.top='#include <SoftwareSerial.h>\nSoftwareSerial bt(10, 11);\nchar cmd = 0;';d.init='bt.begin(9600);'}
+for(const d of B)if(CATS[d.c]=='Remote'){d.top='#include <SoftwareSerial.h>\nSoftwareSerial bt(A2, A3);\nchar cmd = 0;';d.init='bt.begin(9600);'}
 const WEB=`Layout
 box color [#0b2530] padding [16]~<div style="background:$1;padding:$2px;border-radius:12px">¦</div>
 row, side by side~<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">¦</div>
@@ -482,17 +485,17 @@ function gen(raw){
   for(const[k,t]of vars)top+=t+' '+k+' = 0;\n';
   if(top)top+='\n';
   if(body.includes('readCM('))top+=HELP;
-  if(body.includes('drive2('))top+=HELP2;
+  if(body.includes('drive2('))top+='int driveSpeed = 255;\n'+HELP2;
   const begin=/Serial\.(print|read|parse|write|available)/.test(body)&&!body.includes('Serial.begin(')?'  Serial.begin(9600);\n':'';
   let code=top+'void setup() {\n'+begin+[...inits].map(x=>'  '+x+'\n').join('')+setup+'}\n\nvoid loop() {\n'+loop+'}\n';
   if(!raw&&baud=='esp32'){
-    code=code.replace(/\bA([0-5])\b/g,(m,i)=>[34,35,32,33,39,36][i]).replace(/1023/g,'4095').replace('* 500.0 / 1024.0','* 330.0 / 4096.0').replace(/\* 5\.0 \//g,'* 3.3 /').replace('<SoftwareSerial.h>','<BluetoothSerial.h>').replace('SoftwareSerial bt(10, 11);','BluetoothSerial bt;').replace('bt.begin(9600);','bt.begin("Sonnetcode");').replace('<Servo.h>','<ESP32Servo.h>');
+    code=code.replace(/\bA([0-5])\b/g,(m,i)=>[34,35,32,33,39,36][i]).replace(/1023/g,'4095').replace('* 500.0 / 1024.0','* 330.0 / 4096.0').replace(/\* 5\.0 \//g,'* 3.3 /').replace('<SoftwareSerial.h>','<BluetoothSerial.h>').replace('SoftwareSerial bt(A2, A3);','BluetoothSerial bt;').replace('bt.begin(9600);','bt.begin("Sonnetcode");').replace('<Servo.h>','<ESP32Servo.h>');
     if(code.includes('LED_BUILTIN'))code='#define LED_BUILTIN 2\n'+code;
     if(Object.keys(files).length)warn.add('Libraries added by link upload on Uno / Nano only.');
     if(code.includes('AFMotor'))warn.add('The motor shield does not work on ESP32. Use the drive 2 motors block.');
     if(/(pinMode|digitalWrite|digitalRead|analogWrite|tone)\((6|7|8|9|10|11)\b/.test(code))warn.add('On ESP32, pins 6 to 11 are used by its memory. Pick other pins.');
   }
-  return{code,files,warn:[...warn]};
+  return{code:code.includes('drive2(')?code.replace(/cmd = bt\.read\(\);/g,"$& if (cmd >= '0' && cmd <= '9') driveSpeed = (cmd - '0') * 28;"):code,files,warn:[...warn]};
 }
 const hi=c=>c.replace(/(\/\/.*|"(?:\\.|[^"\\\n])*")|\b(void|int|long|float|unsigned|if|else|for|while|return|break)\b|\b(\d+(?:\.\d+)?)\b|[&<>"]/g,(m,q,k,d)=>q?'<i>'+esc(q)+'</i>':k?'<b>'+m+'</b>':d?'<u>'+m+'</u>':esc(m));
 function block(n){
@@ -518,7 +521,7 @@ function draw(){
     h=g.warn.map(w=>`<p class="warn">${ic('warn')} ${esc(w)}</p>`).join('')+`<div class="row">${lang=='ino'?'<button data-a="flash" class="on">Upload to board</button>':''}<button data-a="save">Save file</button><button data-a="copy">Copy code</button>${window.Android?'<button data-a="share">Share</button>':''}</div><p role="status" style="white-space:pre-wrap">${esc(msg)}</p>${lang=='web'?'<div class="b">To put it online: save index.html, upload it to a new GitHub repo, then open Settings, Pages, pick branch main and Save.</div>':''}<pre>${hi(g.code.replace(/data:[^"]{80,}/g,'data:(picture)'))}</pre>`;
   }else if(tab==3){
     const pick=(k,list,cur)=>list.map(([v,n])=>`<button data-a="${k}" data-x="${v}" class="${v==cur?'on':''}">${n}</button>`).join('');
-    h=`<div class="b"><b>ESP32 upload</b><p class="mut">Your GitHub repo and a token with Contents read and write.</p><input id="ghr" style="width:100%" placeholder="negussmr/repo-name" value="${esc(gh.repo)}"><input id="ght" type="password" style="width:100%" placeholder="token" value="${esc(gh.token)}"><button data-a="gh">Save</button> ${msg}</div><div class="b"><b>Libraries</b>${[...new Set([...LIBS.map(l=>l.name),...C.filter(u=>u.lib&&!u.x).map(u=>u.lib)])].map(n=>`<div class="row" style="justify-content:space-between;margin-top:6px">${esc(n)}<button data-a="lib" data-x="${esc(n)}" class="${installed(n)?'':'on'}">${installed(n)?'Remove':'Add'}</button></div>`).join('')}<p class="mut">Download more: paste a library link or its JSON.</p><textarea id="lib" rows="2" placeholder="GitHub repo link or library.json link"></textarea><button data-a="get" class="on">Download</button><p role="status">${esc(msg)}</p></div><div class="b"><b>Cyan shade</b><div class="row">${['#22d3ee','#67e8f9','#2dd4bf','#38bdf8','#00e5ff'].map(v=>`<button aria-label="${v}" data-a="shade" data-x="${v}" class="${v==shade?'pick':''}" style="background:${v};width:44px;height:36px"></button>`).join('')}</div></div>
+    h=`<div class="b"><b>ESP32 upload</b><p class="mut">Your GitHub repo and a token with Contents read and write.</p><input id="ghr" style="width:100%" placeholder="negussmr/repo-name" value="${esc(gh.repo)}"><input id="ght" type="password" style="width:100%" placeholder="token" value="${esc(gh.token)}"><button data-a="gh">Save</button> ${msg}</div><div class="b"><b>Libraries</b>${[...new Set([...LIBS.map(l=>l.name),...C.filter(u=>u.lib&&!u.x).map(u=>u.lib)])].map(n=>`<div class="row" style="justify-content:space-between;margin-top:6px">${esc(n)}<button data-a="lib" data-x="${esc(n)}" class="${installed(n)?'':'on'}">${installed(n)?'Remove':'Add'}</button></div>`).join('')}<p class="mut">Download more: paste a library link or its JSON.</p><textarea id="lib" rows="2" placeholder="GitHub repo link or library.json link"></textarea><button data-a="get" class="on">Download</button><p role="status">${esc(msg)}</p></div>${examples()}<div class="b"><b>Cyan shade</b><div class="row">${['#22d3ee','#67e8f9','#2dd4bf','#38bdf8','#00e5ff'].map(v=>`<button aria-label="${v}" data-a="shade" data-x="${v}" class="${v==shade?'pick':''}" style="background:${v};width:44px;height:36px"></button>`).join('')}</div></div>
 <div class="b"><b>Text size</b><div class="row">${pick('size',[[13,'Small'],[15,'Medium'],[18,'Large']],size)}</div></div>
 <div class="b"><b>Board</b><div class="row">${pick('baud',[[115200,'Uno / Nano'],[57600,'Old Nano / 5V Pro Mini'],['esp32','ESP32']],baud)}</div></div>
 <div class="b"><b>Make your own block</b><p class="mut">In the name, [13] makes a box. In the code, $1 is that box.</p><input id="mkL" style="width:100%" placeholder="light pin [13]"><textarea id="mkC" rows="4" placeholder="digitalWrite($1, HIGH);"></textarea><button data-a="mk" class="on">Make block</button><p>${msg}</p>${C.map((u,i)=>u.x||u.lib?'':`<div class="row">${esc(u.label)} <button data-a="rm" data-x="${i}">Delete</button></div>`).join('')}</div>`;
@@ -546,13 +549,13 @@ async function get(u){const r=await fetch(u);if(!r.ok)throw Error('Fetch failed 
 async function github(o,r){
   const tree=JSON.parse(await get(`https://api.github.com/repos/${o}/${r}/git/trees/HEAD?recursive=1`)).tree,src=tree.some(f=>f.path.startsWith('src/')),files={};
   for(const{path:p}of tree){
-    if(!/\.(h|hpp|cpp|c)$/.test(p)||(src?!p.startsWith('src/'):p.includes('/')))continue;
+    if(!/\.(h|hpp|cpp|c|ino)$/.test(p)||(!p.endsWith('.ino')&&(src?!p.startsWith('src/'):p.includes('/')&&!p.startsWith('utility/'))))continue;
     if(p.endsWith('.c'))throw Error('.c files are not supported yet');
-    files[src?p.slice(4):p]=await get(`https://raw.githubusercontent.com/${o}/${r}/HEAD/${p}`)}
+    files[src&&p.startsWith('src/')?p.slice(4):p]=await get(`https://raw.githubusercontent.com/${o}/${r}/HEAD/${p}`)}
   return{name:r,files,...parse(files)};
 }
 function parse(files){
-  const blocks=[],heads=Object.keys(files).filter(f=>/\.(h|hpp)$/.test(f)).sort();
+  const blocks=[],heads=Object.keys(files).filter(f=>/\.(h|hpp)$/.test(f)&&!f.startsWith('utility/')).sort();
   for(const h of heads){
     const s=files[h].replace(/\/\*[\s\S]*?\*\/|\/\/.*/g,'');
     for(const m of s.matchAll(/typedef\s+void\s*\(\s*\*\s*(\w+)\s*\)\s*\(([^)]*)\)/g))blocks.push([`function for ${m[1]}: [void my${m[1]}(${m[2]}) { }]`,'@top $1']);
@@ -564,7 +567,7 @@ function parse(files){
         const f=line.match(/^\s*([\w:<>*&\s]*?)(~?\b\w+)\s*\(([^()]*)\)/);
         if(!f||/~|operator|static|template/.test(f[0]))continue;
         const ret=f[1].replace(/\b(virtual|inline|explicit|const)\b/g,'').trim(),fn=f[2];
-        const args=f[3].split(',').filter(p=>!p.includes('=')&&p.trim()!='void').map(p=>(p.trim().match(/\w+$/)||[''])[0]).filter(Boolean).join(', ');
+        const args=f[3].split(',').filter(p=>!p.includes('=')&&p.trim()!='void').map(p=>(p.match(/(\w+)\s*(\[\w*\])?\s*$/)||[])[1]).filter(Boolean).join(', ');
         const box=args?` ( [${args}] )`:'';
         if(fn==cls){made=true;blocks.push([`new ${cls} named [${obj}]${box}`,`@top ${cls} $1${args?'($2)':''};`])}
         else if(!ret||ret=='void')blocks.push([`[${obj}] ${fn}${box}`,`$1.${fn}(${args?'$2':''});`]);
@@ -576,6 +579,45 @@ function parse(files){
   if(!blocks.length)throw Error('No C++ class found');
   return{top:heads.map(x=>'#include "'+x+'"').join('\n'),blocks};
 }
+const SAMPLES=[['Blink',`// Blink: the LED on pin 13 turns on and off
+void setup() {
+  pinMode(13, OUTPUT);   // setup runs once
+}
+void loop() {            // loop repeats forever
+  digitalWrite(13, HIGH);
+  delay(500);            // wait half a second
+  digitalWrite(13, LOW);
+  delay(500);
+}`],['Button and LED',`// Wire a button between pin 2 and GND
+void setup() {
+  pinMode(2, INPUT_PULLUP);  // reads LOW when pressed
+  pinMode(13, OUTPUT);
+}
+void loop() {
+  digitalWrite(13, digitalRead(2) == LOW);
+}`],['Serial hello',`// Sends a message to the computer every second
+void setup() {
+  Serial.begin(9600);
+}
+void loop() {
+  Serial.println("Hello");
+  delay(1000);
+}`]];
+let shown=[];
+function examples(){
+  shown=SAMPLES.map(([n,c])=>[n,c,{}]);
+  for(const[lib,fs]of Object.entries(F))for(const f in fs)if(f.endsWith('.ino'))shown.push([lib+': '+f.split('/').pop(),fs[f],fs]);
+  return '<div class="b ex"><b>Example codes</b>'+shown.map(([n,c],i)=>`<details><summary>${esc(n)}</summary><button data-ex="${i}">Copy</button> <button data-up="${i}" class="on">Upload</button><pre>${esc(c)}</pre></details>`).join('')+'</div>';
+}
+// the Arduino IDE declares functions for .ino files; the phone compiler needs it done here
+function protos(c){
+  const p=[...c.matchAll(/^((?:static )?(?:void|int|bool|long|float|char|byte|String|unsigned \w+)\*? +\w+\([^)=;]*\))\s*\{/gm)].map(m=>m[1]+';').join('\n');
+  const L=c.split('\n');L.splice(L.reduce((a,l,i)=>l.startsWith('#include')?i+1:a,0),0,p);return L.join('\n');
+}
+document.addEventListener('click',e=>{const d=e.target.dataset;
+  if(d.ex)copy(shown[d.ex][1]);
+  if(d.up&&window.Android){const[,c,fs]=shown[d.up];Android.upload(protos(c),+baud||115200,JSON.stringify(fs))}
+});
 async function download(){
   const t=$('lib').value.trim();
   try{const l=GH.test(t)?await github(...t.match(GH).slice(1)):JSON.parse(t.startsWith('http')?await get(t):t);
