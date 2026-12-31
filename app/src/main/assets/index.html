@@ -288,7 +288,8 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const fields=s=>s.match(RE)||[];
 const dflt=f=>{const v=f.slice(1,-1);if(v=='@image')return'';return f[0]=='{'?v.split(',')[0]:f[0]=='<'?v.split(':')[0]:v};
 let F={},P={s:[],l:[]},done={},mute=false,T='l',hist=[],cat=0,tab=7,ex=-1,msg='',ac,C=[],shade='#22d3ee',size=15,baud=115200,fresh='',old=51,drag=null,dragged=false,lang='ino',W={web:{s:[],l:[]},py:{s:[],l:[]}},gh={repo:'',token:''},parts=[],pyOut='Press Run.',pyBusy=false,X={},mbaud=9600,mtext='';
-try{const d=JSON.parse(localStorage.sonnet);P=d.P||P;W.web=d.web||W.web;W.py=d.py||W.py;gh=d.gh||gh;parts=d.parts||parts;done=d.done||done;mute=!!d.mute;C=d.C||C;F=d.F||F;X=d.X||X;shade=d.shade||shade;size=d.size||size;baud=d.baud||baud;old=d.N||51}catch(e){}
+let SAVED={};
+try{const d=JSON.parse((window.Android&&Android.load&&Android.load())||localStorage.sonnet);SAVED=d;P=d.P||P;W.web=d.web||W.web;W.py=d.py||W.py;gh=d.gh||gh;parts=d.parts||parts;done=d.done||done;mute=!!d.mute;C=d.C||C;F=d.F||F;X=d.X||X;shade=d.shade||shade;size=d.size||size;baud=d.baud||baud;old=d.N||51}catch(e){}
 for(const d of B)if(CATS[d.c]=='Remote'){d.top='#include <SoftwareSerial.h>\nSoftwareSerial bt(10, 11);\nchar cmd = 0;\nint spd = 180;';d.init='bt.begin(9600);'}
 const WEB=`Layout
 box color [#0b2530] padding [16]~<div style="background:$1;padding:$2px;border-radius:12px">¦</div>
@@ -401,7 +402,8 @@ B.find(d=>d.label.startsWith('set motor speed from remote')).top=B.find(d=>d.lab
 const N=B.length;CATS.push('My Blocks');
 const reg=u=>{const n=u.lib||'My Blocks';if(!CATS.includes(n))CATS.push(n);B.push({...u,c:CATS.indexOf(n)})};C.forEach(reg);
 (function fix(l){for(const n of l){if(n.b>=old)n.b+=N-old;fix(n.k)}})(P.s.concat(P.l));
-let st;const save=()=>{W[lang]=P;clearTimeout(st);st=setTimeout(()=>{try{localStorage.sonnet=JSON.stringify({P:W.ino,web:W.web,py:W.py,done,mute,C,F,X,shade,size,baud,N,gh,parts})}catch(e){}},250)};
+if(SAVED.fmt==2){P=unpackP(SAVED.P,'ino');W.web=unpackP(SAVED.web,'web');W.py=unpackP(SAVED.py,'py')}
+let st,full=false;const save=()=>{W[lang]=P;clearTimeout(st);st=setTimeout(()=>{const data=JSON.stringify({fmt:2,P:packP(W.ino),web:packP(W.web),py:packP(W.py),done,mute,C,F,X,shade,size,baud,gh,parts});let ok=true;if(window.Android&&Android.store)ok=Android.store(data)!==false;else try{localStorage.sonnet=data}catch(e){ok=false}if(!ok&&!full)alert('Storage is full, so your latest changes were not saved.');full=!ok},250)};
 const snap=()=>{hist.push(JSON.stringify(P));if(hist.length>20)hist.shift()};
 function beep(f,t=0){if(mute)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+t;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.12,s);g.gain.exponentialRampToValueAtTime(.001,s+.12);o.connect(g);g.connect(ac.destination);o.start(s);o.stop(s+.13)}catch(e){}}
 function find(id,list,parent){for(const n of list){if(n.i==id)return{n,list,parent};const r=find(id,n.k,n.i);if(r)return r}}
@@ -428,7 +430,7 @@ function other(){
     if(py&&/^el/.test(c)&&!prev){warn.add('An else needs an if directly above it, so it was left out.');return''}
     prev=/^(el)?if /.test(c);
     const a=fields(d.label).map((f,j)=>{const v=String(n.v[j]);
-      if(f=='[@image]'){if(!v)warn.add('Choose a picture for the picture block.');return v}
+      if(f=='[@image]'){if(!PIC_OK(v))warn.add('Choose a picture for the picture block.');return PIC_OK(v)?v:''}
       if(f[0]=='<')return ident(v);
       if(!py)return c=='$1'||/^<(script|style)>\$1/.test(c)?v:esc(v);
       if(c.includes('"$'+(j+1)+'"'))return v.replace(/\\/g,'\\\\').replace(/"/g,'\\"');
@@ -449,7 +451,8 @@ async function runPy(){
   const show=t=>{pyOut=(pyOut+t).slice(-5000);const o=$('out');if(o)o.textContent=pyOut};show('');
   try{
     if(!window.Sk){const cdn='https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/';for(const f of['skulpt.min.js','skulpt-stdlib.js'])await load(f).catch(()=>load(cdn+f))}
-    Sk.configure({output:show,read:f=>{const x=Sk.builtinFiles.files[f];if(x===undefined)throw"File not found: '"+f+"'";return x},inputfun:q=>prompt(q)||'',inputfunTakesPrompt:true,execLimit:30000,yieldLimit:100,__future__:Sk.python3});
+    delete Sk.builtins.jseval;delete Sk.builtins.jsmillis;
+    Sk.configure({output:show,read:f=>{if(/lib\/(document|webbrowser|urllib|processing|webgl|image)\b/.test(f))throw'This module is turned off.';const x=Sk.builtinFiles.files[f];if(x===undefined)throw"File not found: '"+f+"'";return x},inputfun:q=>prompt(q)||'',inputfunTakesPrompt:true,execLimit:30000,yieldLimit:100,__future__:Sk.python3});
     await Sk.misceval.asyncToPromise(()=>Sk.importMainWithBody('<stdin>',false,gen().code,true));
   }catch(e){show(window.Sk?'\n'+e:'Python could not load.')}
   pyBusy=false;
@@ -492,13 +495,14 @@ function gen(raw){
   if(body.includes('drive2('))top+=HELP2;
   const begin=/Serial\.(print|read|parse|write|available)/.test(body)&&!body.includes('Serial.begin(')?'  Serial.begin(9600);\n':'';
   let code=top+'void setup() {\n'+begin+[...inits].map(x=>'  '+x+'\n').join('')+setup+'}\n\nvoid loop() {\n'+loop+'}\n';
+  let u=0;code=code.replace(/^.*static unsigned long (prev\d+) = 0.*$/gm,(line,v)=>line.split(v).join('prev_'+(++u)));
   if(code.includes('AF_DCMotor'))code=code.replace('SoftwareSerial bt(10, 11);','SoftwareSerial bt(A2, A3);  // the shield uses pin 11: module TX to A2, RX to A3');
   if(!raw&&baud=='esp32'){
-    code=code.replace(/\bA([0-5])\b/g,(m,i)=>[34,35,32,33,39,36][i]).replace(/1023/g,'4095').replace('* 500.0 / 1024.0','* 330.0 / 4096.0').replace(/\* 5\.0 \//g,'* 3.3 /').replace('<SoftwareSerial.h>','<BluetoothSerial.h>').replace('SoftwareSerial bt(10, 11);','BluetoothSerial bt;').replace('bt.begin(9600);','bt.begin("Sonnetcode");').replace('<Servo.h>','<ESP32Servo.h>');
+    code=code.split(/("(?:\\.|[^"\\\n])*"|\/\/.*)/).map((part,q)=>q%2?part:part.replace(/\bA([0-5])\b/g,(m,i)=>[34,35,32,33,39,36][i]).replace(/1023/g,'4095').replace('* 500.0 / 1024.0','* 330.0 / 4096.0').replace(/\* 5\.0 \//g,'* 3.3 /').replace('<SoftwareSerial.h>','<BluetoothSerial.h>').replace('SoftwareSerial bt(10, 11);','BluetoothSerial bt;').replace('bt.begin(9600);','bt.begin("Sonnetcode");').replace('<Servo.h>','<ESP32Servo.h>')).join('');
     if(code.includes('LED_BUILTIN'))code='#define LED_BUILTIN 2\n'+code;
     if(Object.keys(files).length)warn.add('Libraries added by link upload on Uno / Nano only.');
     if(code.includes('AFMotor'))warn.add('The motor shield does not work on ESP32. Use the drive 2 motors block.');
-    if(/(pinMode|digitalWrite|digitalRead|analogWrite|tone)\((6|7|8|9|10|11)\b/.test(code))warn.add('On ESP32, pins 6 to 11 are used by its memory. Pick other pins.');
+    if(/(pinMode|digitalWrite|digitalRead|analogWrite|tone|readCM|servo\.attach)\((6|7|8|9|10|11)\b/.test(code.replace(/"(?:\\.|[^"\\\n])*"/g,'')))warn.add('On ESP32, pins 6 to 11 are used by its memory. Pick other pins.');
   }
   return{code,files,warn:[...warn]};
 }
@@ -509,7 +513,8 @@ const PREC={'||':1,'&&':2,'==':3,'!=':3,'<':4,'>':4,'<=':4,'>=':4,'+':5,'-':5,'*
 function toBytes(src){
   const esp=/BluetoothSerial|#define LED_BUILTIN 2/.test(src)||baud=='esp32';
   src=src.replace(HELP,'').replace(HELP2,'');
-  const lib=src.match(/\b(LiquidCrystal|Stepper|Adafruit_NeoPixel|DHT|EEPROM|Wire)\b/);
+  const bare=src.replace(/"(?:\\.|[^"\\\n])*"|\/\/.*/g,'');
+  const lib=bare.match(/\b(LiquidCrystal|Stepper|Adafruit_NeoPixel|DHT|EEPROM|Wire)\b/);
   if(lib)throw lib[1]+' blocks cannot be uploaded yet.';
   const CON={HIGH:1,LOW:0,INPUT:0,OUTPUT:1,INPUT_PULLUP:2,LED_BUILTIN:esp?2:13,A0:14,A1:15,A2:16,A3:17,A4:18,A5:19,FORWARD:1,BACKWARD:2,RELEASE:4,true:1,false:0};
   const T=src.replace(/^(#|SoftwareSerial |BluetoothSerial |Servo |AF_DCMotor ).*$/gm,'').replace(/^\s*\/\/.*$/gm,'').match(/"(\\.|[^"\\])*"|'(\\.|[^'\\])'|\d+(\.\d+)?(UL)?|[A-Za-z_][\w.]*|==|!=|<=|>=|&&|\|\||\+\+|--|\+=|-=|\S/g)||[];
@@ -563,14 +568,15 @@ function toBytes(src){
   while(peek()&&peek()!='void')stmt();
   section();const setupLength=out.length;section();
   if(out.length+3>(esp?4000:1000))throw'This program is too big for the board.';
-  return[/\bbt\./.test(src)?1:0,setupLength&255,setupLength>>8,...out];
+  return[/\bbt\./.test(bare)?1:0,setupLength&255,setupLength>>8,...out];
 }
+const PIC_OK=v=>/^data:image\/[\w+.-]+;base64,[\w+\/=]+$/.test(v);
 function block(n){
   const d=B[n.b],id=n.i;let j=0;
   const h=d.label.split(/(\[[^\]]*\]|\{[^}]*\}|<[^>]*>)/).map(p=>{
     if(!/^[\[{<]/.test(p))return esc(p);
     const v=n.v[j],at=`data-id="${id}" data-j="${j++}"`;
-    return p[0]=='{'?`<select ${at}>${p.slice(1,-1).split(',').map(o=>`<option${o==v?' selected':''}>${esc(o)}</option>`).join('')}</select>`:p=='[@image]'?`<label class="file">Choose picture<input type="file" accept="image/*" ${at}></label>${v?`<img class="thumb" src="${v}" alt="">`:''}`:`<input ${at} type="${/^\[#[0-9a-f]{6}\]$/i.test(p)?'color':'text'}" value="${esc(v)}" autocapitalize="off" spellcheck="false">`}).join('');
+    return p[0]=='{'?`<select ${at}>${p.slice(1,-1).split(',').map(o=>`<option${o==v?' selected':''}>${esc(o)}</option>`).join('')}</select>`:p=='[@image]'?`<label class="file">Choose picture<input type="file" accept="image/*" ${at}></label>${PIC_OK(v)?`<img class="thumb" src="${v}" alt="">`:''}`:`<input ${at} type="${/^\[#[0-9a-f]{6}\]$/i.test(p)?'color':'text'}" value="${esc(v)}" autocapitalize="off" spellcheck="false">`}).join('');
   const kids=box(d)?`<div class="kids" data-list="${id}">${n.k.map(block).join('')}<button data-a="${T==id?'out':'sel'}" data-x="${id}" class="${T==id?'on':''}">${T==id?'Adding inside. Tap to finish':'Add inside'}</button></div>`:'';
   return`<div class="b blk ${id==fresh?'fresh':''} ${T==id?'sel':''}" data-n="${id}" style="--c:${COL[d.c]}"><span class="grip" data-drag="${id}">${ic('grip')}</span>${h}${kids}<div class="tools"><button data-a="up" data-x="${id}" aria-label="Move up">${ic('up')}</button><button data-a="down" data-x="${id}" aria-label="Move down">${ic('down')}</button><button data-a="del" data-x="${id}" aria-label="Delete">${ic('x')}</button></div></div>`;
 }
@@ -581,7 +587,7 @@ function draw(){
   $('nav').innerHTML=[[0,'Build'],[1,'Code'],...(lang=='ino'?[[4,'IoT lab'],[9,'Monitor']]:[[8,lang=='web'?'Preview':'Run']])].map(([i,t])=>`<button data-a="tab" data-x="${i}" class="${i==tab?'on':''}">${t}</button>`).join('');
   let h='';
   if(tab==0){
-    if(ex>=0&&lang=='ino')h+=`<div class="b"><b>${EX[ex][0]}</b><p>${EX[ex][1]}</p><div class="row"><button data-a="check" class="on">Check</button><button data-a="quit">Close</button></div><p role="status">${msg}</p></div>`;
+    if(ex>=0&&lang=='ino')h+=`<div class="b"><b>${EX[ex][0]}</b><p>${EX[ex][1]}</p><div class="row"><button data-a="check" class="on">Check</button><button data-a="quit">Close</button></div><p role="status">${esc(msg)}</p></div>`;
     h+=`<div class="row"><button data-a="undo">Undo</button><button data-a="clear">Clear all</button><button data-a="psave">Save</button><label class="file">Open<input type="file" id="popen"></label></div>`+(lang=='ino'?zone('s','Setup: runs once')+zone('l','Loop: runs forever'):zone('l',lang=='web'?'Your page, top to bottom':'Your program'));
   }else if(tab==1){
     const g=gen();
@@ -590,16 +596,16 @@ function draw(){
     const pick=(k,list,cur)=>list.map(([v,n])=>`<button data-a="${k}" data-x="${v}" class="${v==cur?'on':''}">${n}</button>`).join('');
     h=`<div class="b"><b>Libraries</b>${[...new Set([...LIBS.map(l=>l.name),...C.filter(u=>u.lib&&!u.x).map(u=>u.lib)])].map(n=>`<div class="row" style="justify-content:space-between;margin-top:6px">${esc(n)}<button data-a="lib" data-x="${esc(n)}" class="${installed(n)?'':'on'}">${installed(n)?'Remove':'Add'}</button></div>${libExtra(n)}`).join('')}<p class="mut">Download more: paste a library link or its JSON.</p><textarea id="lib" rows="2" placeholder="GitHub repo link or library.json link"></textarea><button data-a="get" class="on">Download</button><p role="status">${esc(msg)}</p></div><div class="b"><b>Cyan shade</b><div class="row">${['#22d3ee','#67e8f9','#2dd4bf','#38bdf8','#00e5ff'].map(v=>`<button aria-label="${v}" data-a="shade" data-x="${v}" class="${v==shade?'pick':''}" style="background:${v};width:44px;height:36px"></button>`).join('')}</div></div>
 <div class="b"><b>Text size</b><div class="row">${pick('size',[[13,'Small'],[15,'Medium'],[18,'Large']],size)}</div></div>
-<div class="b"><b>Board</b><div class="row">${pick('baud',[[115200,'Uno / Nano'],[57600,'Old Nano / 5V Pro Mini'],['esp32','ESP32']],baud)}</div></div>
-<div class="b"><b>Make your own block</b><p class="mut">In the name, [13] makes a box. In the code, $1 is that box.</p><input id="mkL" style="width:100%" placeholder="light pin [13]"><textarea id="mkC" rows="4" placeholder="digitalWrite($1, HIGH);"></textarea><button data-a="mk" class="on">Make block</button><p>${msg}</p>${C.map((u,i)=>u.x||u.lib?'':`<div class="row">${esc(u.label)} <button data-a="rm" data-x="${i}">Delete</button></div>`).join('')}</div>`;
+<div class="b"><b>Board</b><div class="row">${pick('baud',[[115200,'Uno'],['nano','Nano'],[57600,'Old Nano / 5V Pro Mini'],['esp32','ESP32']],baud)}</div></div>
+<div class="b"><b>Make your own block</b><p class="mut">In the name, [13] makes a box. In the code, $1 is that box.</p><input id="mkL" style="width:100%" placeholder="light pin [13]"><textarea id="mkC" rows="4" placeholder="digitalWrite($1, HIGH);"></textarea><button data-a="mk" class="on">Make block</button><p>${esc(msg)}</p>${C.map((u,i)=>u.x||u.lib?'':`<div class="row">${esc(u.label)} <button data-a="rm" data-x="${i}">Delete</button></div>`).join('')}</div>`;
   }else if(tab==4||tab==5)h='';
   else if(tab==9)h=`<div class="row"><select id="mbaud"><option${mbaud==9600?' selected':''}>9600</option><option${mbaud==115200?' selected':''}>115200</option></select><button data-a="mon" class="on">Start</button><button data-a="monoff">Stop</button><button data-a="monclr">Clear</button></div><pre id="monitor">${esc(mtext)}</pre><div class="row"><input id="msend" style="flex:1" placeholder="Send to board"><button data-a="msend">Send</button></div><p role="status">${esc(msg)||'Press Start to see what your board prints.'}</p>`;
   else if(tab==10)h=EXAMPLES.map((e,i)=>{const[lg,title,desc]=e.split('\n')[0].split('|');return`<div class="b"><b>${title}</b><div class="mut">${{ino:'Arduino',web:'Web page',py:'Python'}[lg]}</div><p>${desc}</p><button data-a="example" data-x="${i}">Open</button></div>`}).join('');
-  else if(tab==8)h=lang=='web'?'<iframe id="view" title="Preview" sandbox="allow-scripts allow-modals"></iframe>':'<div class="row"><button data-a="py" class="on">Run</button><button data-a="pystop">Stop</button></div><pre id="out">'+esc(pyOut)+'</pre>';
+  else if(tab==8)h=lang=='web'?(window.Android&&Android.preview?'<button data-a="preview" class="on">Open preview</button>':'<iframe id="view" title="Preview" sandbox="allow-scripts allow-modals"></iframe>'):'<div class="row"><button data-a="py" class="on">Run</button><button data-a="pystop">Stop</button></div><pre id="out">'+esc(pyOut)+'</pre>';
   else if(tab==7)h='<div class="menu">'+[['ino','chip','Arduino blocks'],['web','web','Web page blocks'],['py','py','Python blocks'],[2,'flag','Missions'],[10,'blocks','Example code'],[4,'chip','IoT lab'],[5,'pad','Bluetooth remote'],[3,'gear','Libraries and settings'],[6,'user','Developer']].map(([t,i,n])=>`<button data-a="${typeof t=='string'?'lang':'tab'}" data-x="${t}">${ic(i)}<span>${n}</span></button>`).join('')+'</div>';
-  else if(tab==6)h='<div class="b"><b>Developer: Seth Caguete</b>'+[['GitHub','@negussmr','https://github.com/negussmr'],['Instagram','@intentionsblurred','https://instagram.com/intentionsblurred'],['Facebook','seth Caguete','https://www.facebook.com/search/top?q=seth%20caguete'],['Discord','@moshikunthedumbestperson','']].map(([n,u,l])=>`<div class="row dev"><span>${n}<br><span class="mut">${u}</span></span><button data-a="${l?'link':'dc'}" data-x="${l||u.slice(1)}">${l?'Open':'Copy'}</button></div>`).join('')+`<p role="status">${msg}</p></div>`;
+  else if(tab==6)h='<div class="b">Version '+(window.Android&&Android.version?esc(Android.version()):'web preview')+'</div><div class="b"><b>Developer: Seth Caguete</b>'+[['GitHub','@negussmr','https://github.com/negussmr'],['Instagram','@intentionsblurred','https://instagram.com/intentionsblurred'],['Facebook','seth Caguete','https://www.facebook.com/search/top?q=seth%20caguete'],['Discord','@moshikunthedumbestperson','']].map(([n,u,l])=>`<div class="row dev"><span>${n}<br><span class="mut">${u}</span></span><button data-a="${l?'link':'dc'}" data-x="${l||u.slice(1)}">${l?'Open':'Copy'}</button></div>`).join('')+`<p role="status">${esc(msg)}</p></div>`;
   else h=`<p>${Object.keys(done).length} of ${EX.length} solved. Starting one clears the board; Undo brings it back.</p>`+EX.map((e,i)=>`<div class="b"><b>Mission ${i+1}: ${e[0]}</b><div class="mut">${done[i]?ic('check')+' Complete':'+20 XP'}</div><p>${e[1]}</p><button data-a="ex" data-x="${i}">Start</button></div>`).join('');
-  $('main').innerHTML=h;fresh='';$('lab').hidden=tab!=4&&tab!=5;$('sim').hidden=tab!=4;$('nav').hidden=tab!=0&&tab!=1&&tab!=4&&tab!=8&&tab!=9;if(tab==8&&lang=='web')$('view').srcdoc=gen().code;if(tab==4)bench();
+  $('main').innerHTML=h;fresh='';$('lab').hidden=tab!=4&&tab!=5;$('sim').hidden=tab!=4;$('nav').hidden=tab!=0&&tab!=1&&tab!=4&&tab!=8&&tab!=9;if(tab==8&&lang=='web'&&$('view'))$('view').srcdoc=gen().code;if(tab==4)bench();
   $('pal').hidden=$('open').hidden=tab!=0;
   $('cats').innerHTML=CATS.map((c,i)=>(c=='My Blocks'?lang=='ino':B.some(d=>d.c==i&&!d.x&&(d.lang||'ino')==lang))?`<button data-a="cat" data-x="${i}" class="${i==cat?'on':''}">${esc(c)}</button>`:'').join('');
   const it=$('items');
@@ -702,17 +708,17 @@ else
   set pin [13] to|13|LOW`,
 `ino|Parking sensor|Beeps when something gets close
 l
-# HC-SR04: trig on pin 9, echo on pin 10
-<distance:long> = ultrasonic|distance|9|10
+# HC-SR04: trig on pin 4, echo on pin 5
+<distance:long> = ultrasonic|distance|4|5
 print value|distance
-# Closer than 20 cm: beep the buzzer on pin 8
+# Closer than 20 cm: beep the buzzer on pin 13
 if [analogRead(A0)] {|distance|<|20
-  beep pin|8|1000|100
+  beep pin|13|1000|100
 wait [1000]|200`,
 `ino|Servo sweep|Move a servo back and forth
 s
-# The servo signal wire goes to pin 9
-attach servo|9
+# The servo signal wire goes to pin 13
+attach servo|13
 l
 turn servo|0
 wait [1000]|800
@@ -834,10 +840,14 @@ function openExample(i){
 function libExtra(n){const i=EXAMPLES.findIndex(e=>e.split('\n')[0].split('|')[1]==n);
   return(i>=0?`<button data-a="example" data-x="${i}">Sample code</button>`:'')+Object.entries(X[n]||{}).map(([k,c])=>`<details><summary>Sample: ${esc(k)}</summary><pre>${esc(c)}</pre><button data-a="upsample" data-x="${esc(n+'|'+k)}">Upload this sample</button></details>`).join('')}
 function serial(t){mtext=(mtext+t).slice(-4000);const o=$('monitor');if(o){o.textContent=mtext;o.scrollTop=o.scrollHeight}}
-const pack=l=>l.map(n=>({t:B[n.b].label,c:B[n.b].code,v:n.v,k:pack(n.k)}));
-const unpack=l=>l.map(o=>{let b=B.findIndex(d=>d.label==o.t&&(d.lang||'ino')==lang&&!d.x);if(b<0){const u={label:String(o.t),code:String(o.c)};C.push(u);reg(u);b=B.length-1;$('items').dataset.c=''}return{i:Math.random().toString(36).slice(2,9),b,v:o.v.map(String),k:unpack(o.k)}});
+// Programs are stored by block label, so adding blocks in an update cannot scramble them
+function pack(l){return l.map(n=>({t:B[n.b].label,c:B[n.b].code,v:n.v,k:pack(n.k)}))}
+function unpack(l,g=lang){return(l||[]).map(o=>{let b=B.findIndex(d=>d.label==o.t&&d.code==o.c&&(d.lang||'ino')==g&&!d.x);if(b<0)b=B.findIndex(d=>d.label==o.t&&(d.lang||'ino')==g);if(b<0){const u={label:String(o.t),code:String(o.c)};C.push(u);reg(u);b=B.length-1;$('items').dataset.c=''}return{i:Math.random().toString(36).slice(2,9),b,v:(o.v||[]).map(String),k:unpack(o.k,g)}})}
+function packP(p){return{s:pack(p.s),l:pack(p.l)}}
+function unpackP(p,g){return{s:unpack(p&&p.s,g),l:unpack(p&&p.l,g)}}
 document.addEventListener('change',e=>{const t=e.target;if(t.id!='popen'||!t.files[0])return;
-  t.files[0].text().then(s=>{const o=JSON.parse(s);if(o.sonnet!=1)throw 0;setLang(o.lang);snap();P={s:unpack(o.s),l:unpack(o.l)};T='l';save();draw()}).catch(()=>alert('That is not a Sonnetcode project file.'))});
+  t.files[0].text().then(s=>{const o=JSON.parse(s);if(o.sonnet!=1||!['ino','web','py'].includes(o.lang))throw 0;setLang(o.lang);snap();P={s:unpack(o.s),l:unpack(o.l)};T='l';save();draw()}).catch(()=>alert('That is not a Sonnetcode project file.'))});
+const bootBaud=()=>baud=='nano'?115200:baud,sizeLimit=()=>baud==115200?32256:30720;
 function goBack(){if(tab!=7){tab=7;msg='';stopSim();draw();return true}return false}
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-a]');if(!el||dragged)return;
@@ -860,10 +870,10 @@ document.addEventListener('click',e=>{
   if(a=='share'&&window.Android)Android.share(gen().code);
   if(a=='shade')shade=x;
   if(a=='size')size=+x;
-  if(a=='baud')baud=x=='esp32'?x:+x;
+  if(a=='baud')baud=isNaN(x)?x:+x;
   if(a=='mk'){const l=$('mkL').value.trim().replaceAll('~',' '),c=$('mkC').value.trim();if(l&&c){C.push({label:l,code:c});reg(C[C.length-1]);$('items').dataset.c='';msg='Added to My Blocks'}else msg='Give it a name and some code'}
   if(a=='rm'){C[x].x=1;B[N+ +x].x=1;$('items').dataset.c=''}
-  if(a=='flash'){const g=gen();if(baud=='esp32'){if(g.warn.length)msg='Fix the warnings first.';else if(Object.keys(g.files||{}).length)msg='Libraries from links upload to Uno and Nano only.';else try{const bytes=toBytes(g.code);if(!window.Android)msg='Upload works in the installed app.';else{msg='Starting…';Android.uploadProgram(btoa(String.fromCharCode(...bytes)))}}catch(e){msg=String(e.message||e)}}else if(!window.Android)msg='Upload works in the installed Android app, not in this preview.';else if(g.warn.length)msg='Fix the warnings first.';else{msg='Starting…';Android.upload(g.code,baud,JSON.stringify(g.files))}}
+  if(a=='flash'){const g=gen();if(baud=='esp32'){if(g.warn.length)msg='Fix the warnings first.';else if(Object.keys(g.files||{}).length)msg='Libraries from links upload to Uno and Nano only.';else try{const bytes=toBytes(g.code);if(!window.Android)msg='Upload works in the installed app.';else{msg='Starting…';Android.uploadProgram(btoa(String.fromCharCode(...bytes)))}}catch(e){msg=String(e.message||e)}}else if(!window.Android)msg='Upload works in the installed Android app, not in this preview.';else if(g.warn.length)msg='Fix the warnings first.';else{msg='Starting…';Android.upload(g.code,bootBaud(),JSON.stringify(g.files),sizeLimit())}}
   if(a=='lib'){if(installed(x))uninstall(x);else install(LIBS.find(l=>l.name==x))}
   if(a=='get')download();
   if(a=='run')runSim();
@@ -883,13 +893,14 @@ document.addEventListener('click',e=>{
   if(a=='dc'){copy(x);msg='Discord name copied'}
   if(a=='bt'){if(window.Android){$('devs').innerHTML=JSON.parse(Android.btDevices()).map(d=>`<button data-a="conn" data-x="${esc(d.a)}">${esc(d.n)}</button>`).join('')||'<span class="mut">Pair the module in Android Bluetooth settings, allow access, then tap again.</span>'}else $('bts').textContent='Works in the installed app.'}
   if(a=='conn'&&window.Android){$('bts').textContent='Connecting…';Android.btConnect(x)}
+  if(a=='preview')Android.preview(gen().code);
   if(a=='example')openExample(+x);
   if(a=='psave'){const data=JSON.stringify({sonnet:1,lang,s:pack(P.s),l:pack(P.l)});if(window.Android)Android.save('sonnetcode-project.json',data);else{copy(data);msg='Project copied'}}
   if(a=='mon'){mbaud=+$('mbaud').value;if(window.Android)Android.monitor(mbaud);else msg='The monitor works in the installed app.'}
   if(a=='monoff'&&window.Android)Android.monitorStop();
   if(a=='monclr')mtext='';
   if(a=='msend'&&window.Android)Android.serialSend($('msend').value+'\n');
-  if(a=='upsample'){const[n,k]=x.split('|');tab=1;if(!window.Android)msg='Upload works in the installed app.';else if(baud=='esp32')msg='Samples upload to Uno and Nano only.';else{msg='Starting…';Android.upload(X[n][k].replace(/#include\s*<([^>]+)>/g,(m,h)=>F[n][h]?'#include "'+h+'"':m),baud,JSON.stringify(F[n]))}}
+  if(a=='upsample'){const[n,k]=x.split('|');tab=1;if(!window.Android)msg='Upload works in the installed app.';else if(baud=='esp32')msg='Samples upload to Uno and Nano only.';else{msg='Starting…';Android.upload(X[n][k].replace(/#include\s*<([^>]+)>/g,(m,h)=>F[n][h]?'#include "'+h+'"':m),bootBaud(),JSON.stringify(F[n]),sizeLimit())}}
   if(f)beep(f);
   save();draw();
 });
@@ -983,7 +994,14 @@ function paint(){
   $('mon').textContent=S.log;
 }
 function stopSim(){if(S)S.on=false;hush()}
-function toJS(code){let k=0;return code.replace(HELP,'').replace(HELP2,'')
+const ATOM=String.raw`(?:[\w.]+(?:\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))`;
+function cdiv(code){
+  const floats=(code.match(/\bfloat \w+/g)||[]).map(x=>x.slice(6)),chain=new RegExp(`${ATOM}(?:\\s*[*%]\\s*${ATOM}|\\s*/(?![/*])\\s*${ATOM})+`,'g'),token=new RegExp(`${ATOM}|[*/%]`,'g');
+  const isFloat=t=>/\d\.\d|\b(sin|sqrt|pow)\(/.test(t)||floats.some(f=>new RegExp('\\b'+f+'\\b').test(t));
+  const go=src=>src.replace(chain,m=>{const p=m.match(token).map(a=>a.replace(/\((.*)\)$/s,(x,inner)=>'('+go(inner)+')'));let out=p[0];for(let i=1;i<p.length;i+=2)out=p[i]=='/'&&!isFloat(out+' '+p[i+1])?`Math.trunc(${out} / ${p[i+1]})`:`${out} ${p[i]} ${p[i+1]}`;return out});
+  return code.split(/("(?:\\.|[^"\\\n])*"|\/\/.*)/).map((x,q)=>q%2?x:go(x)).join('');
+}
+function toJS(code){let k=0;return cdiv(code.replace(HELP,'').replace(HELP2,''))
   .replace(/^(#|SoftwareSerial |LiquidCrystal |Stepper |Adafruit_NeoPixel |DHT |AF_DCMotor |Servo ).*$/gm,'')
   .replace(/^.*static unsigned long (\w+).*$/gm,(line,v)=>{const key='K.k'+k++;return line.replace(new RegExp('\\b'+v+'\\b','g'),key).replace('static unsigned long '+key+' = 0',key+' ??= 0')})
   .replace(/'(\\?.)'/g,(m,c)=>c.charCodeAt(c.length-1))

@@ -8,10 +8,19 @@ android {
         minSdk 24
         targetSdk 34
         versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
-        versionName '1.0'
+        versionName('1.0-beta.' + (System.getenv('GITHUB_RUN_NUMBER') ?: 'dev'))
     }
-    // one fixed key, so a new version installs over the old one and keeps your blocks
-    signingConfigs { debug { storeFile file('sonnet.keystore'); storePassword 'sonnetcode'; keyAlias 'sonnet'; keyPassword 'sonnetcode' } }
+    // the release key comes from the repository's secrets, never from the source
+    signingConfigs {
+        release {
+            storeFile file(System.getenv('KEYSTORE_FILE') ?: 'no-keystore')
+            storePassword System.getenv('KEY_PASS') ?: ''
+            keyAlias 'sonnet'
+            keyPassword System.getenv('KEY_PASS') ?: ''
+        }
+    }
+    buildTypes { release { signingConfig signingConfigs.release; minifyEnabled false } }
+    lint { checkReleaseBuilds false }
     // the bundled compiler's loader has to be a real file on the phone
     packaging { jniLibs { useLegacyPackaging = true } }
 }

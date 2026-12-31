@@ -139,7 +139,7 @@ public class MainActivity extends Activity {
     }
 
     @JavascriptInterface
-    public void upload(String code, int baud, String files) {
+    public void upload(String code, int baud, String files, int limit) {
         if (busy) return;
         busy = true;
         new Thread(() -> {
@@ -157,6 +157,7 @@ public class MainActivity extends Activity {
                 say("Compiling…");
                 byte[] program = compile(code, files);
                 say("Uploading " + program.length + " bytes…");
+                if (program.length > limit) throw new Exception("Too big for this board: " + program.length + " of " + limit + " bytes.");
                 flash(usb, driver, program, baud);
                 say("Uploaded. Your board is running it.");
             } catch (Exception e) {
@@ -264,7 +265,8 @@ public class MainActivity extends Activity {
                 byte[] code = android.util.Base64.decode(program, android.util.Base64.DEFAULT);
                 say("Uploading");
                 if (!deliver(usb, driver, code, true)) {
-                    say("First time on this ESP32: installing Sonnetcode, about 2 minutes.");
+                    if (!confirm("This ESP32 is not running SonnetCode yet. Installing it replaces the firmware on the board.")) throw new Exception("Nothing was changed.");
+                    say("First time on this ESP32: installing SonnetCode, about 2 minutes.");
                     install(usb, driver);
                     if (!deliver(usb, driver, code, true)) throw new Exception("The ESP32 did not answer.");
                 }
@@ -560,9 +562,88 @@ public class MainActivity extends Activity {
                 System.arraycopy(program, at, page, 4, Math.min(128, program.length - at));
                 send(port, page);
             }
+            for (int at = 0; at < program.length; at += 128) {
+                send(port, new byte[]{0x55, (byte) (at / 2), (byte) ((at / 2) >> 8)});
+                verify(port, program, at);
+            }
             send(port, new byte[]{0x51});
         } finally {
             port.close();
+        }
+    }
+
+    // reads a page back and compares it with what was sent
+    private static void verify(UsbSerialPort port, byte[] program, int at) throws Exception {
+        port.write(new byte[]{0x74, 0, (byte) 128, 'F', 0x20}, 1000);
+        byte[] reply = new byte[130], in = new byte[256];
+        int got = 0;
+        long until = System.currentTimeMillis() + 1000;
+        while (got < 130 && System.currentTimeMillis() < until) {
+            int n = port.read(in, 100);
+            for (int i = 0; i < n && got < 130; i++) reply[got++] = in[i];
+        }
+        if (got < 130) throw new Exception("Upload check got no answer. Try again.");
+        for (int i = 0; i < 128 && at + i < program.length; i++)
+            if (reply[i + 1] != program[at + i]) throw new Exception("Upload check failed. Try again.");
+    }
+
+    private boolean confirm(String text) throws InterruptedException {
+        java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+        boolean[] yes = {false};
+        runOnUiThread(() -> new AlertDialog.Builder(this).setMessage(text)
+                .setPositiveButton("Install", (d, w) -> yes[0] = true)
+                .setNegativeButton("Cancel", null)
+                .setOnDismissListener(d -> done.countDown()).show());
+        done.await();
+        return yes[0];
+    }
+
+    // Web preview runs in its own view, which has no access to the app's functions
+    @JavascriptInterface
+    public void preview(String html) {
+        runOnUiThread(() -> {
+            WebView page = new WebView(this);
+            page.getSettings().setJavaScriptEnabled(true);
+            page.setWebChromeClient(new WebChromeClient());
+            page.setWebViewClient(new WebViewClient());
+            page.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
+            Dialog dialog = new Dialog(this, android.R.style.Theme_Material_Light_NoActionBar);
+            dialog.setContentView(page);
+            dialog.setOnDismissListener(d -> page.destroy());
+            dialog.show();
+        });
+    }
+
+    // Saved work lives in a file, which has no small size limit
+    @JavascriptInterface
+    public String load() {
+        try {
+            return new String(read(new java.io.File(getFilesDir(), "state.json")), "UTF-8");
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    @JavascriptInterface
+    public boolean store(String data) {
+        java.io.File next = new java.io.File(getFilesDir(), "state.tmp");
+        try {
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(next)) {
+                out.write(data.getBytes("UTF-8"));
+                out.getFD().sync();
+            }
+            return next.renameTo(new java.io.File(getFilesDir(), "state.json"));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @JavascriptInterface
+    public String version() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "unknown";
         }
     }
 
