@@ -403,6 +403,7 @@ const N=B.length;CATS.push('My Blocks');
 const reg=u=>{const n=u.lib||'My Blocks';if(!CATS.includes(n))CATS.push(n);B.push({...u,c:CATS.indexOf(n)})};C.forEach(reg);
 (function fix(l){for(const n of l){if(n.b>=old)n.b+=N-old;fix(n.k)}})(P.s.concat(P.l));
 if(SAVED.fmt==2){P=unpackP(SAVED.P,'ino');W.web=unpackP(SAVED.web,'web');W.py=unpackP(SAVED.py,'py')}
+else{const clean=(l,g)=>l.filter(n=>B[n.b]&&(B[n.b].lang||'ino')==g).map(n=>(n.k=clean(n.k,g),n));P={s:clean(P.s,'ino'),l:clean(P.l,'ino')}}
 let st,full=false;const save=()=>{W[lang]=P;clearTimeout(st);st=setTimeout(()=>{const data=JSON.stringify({fmt:2,P:packP(W.ino),web:packP(W.web),py:packP(W.py),done,mute,C,F,X,shade,size,baud,gh,parts});let ok=true;if(window.Android&&Android.store)ok=Android.store(data)!==false;else try{localStorage.sonnet=data}catch(e){ok=false}if(!ok&&!full)alert('Storage is full, so your latest changes were not saved.');full=!ok},250)};
 const snap=()=>{hist.push(JSON.stringify(P));if(hist.length>20)hist.shift()};
 function beep(f,t=0){if(mute)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+t;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.12,s);g.gain.exponentialRampToValueAtTime(.001,s+.12);o.connect(g);g.connect(ac.destination);o.start(s);o.stop(s+.13)}catch(e){}}
@@ -410,6 +411,7 @@ function find(id,list,parent){for(const n of list){if(n.i==id)return{n,list,pare
 const where=id=>find(id,P.s,'s')||find(id,P.l,'l');
 const make=b=>({i:Math.random().toString(36).slice(2,9),b,v:fields(B[b].label).map(dflt),k:[]});
 function add(b){
+  if((B[b].lang||'ino')!=lang)return;
   snap();
   const d=B[b],n=make(b);
   if(T!='s'&&T!='l'&&!where(T))T='l';
@@ -609,7 +611,7 @@ function draw(){
   $('pal').hidden=$('open').hidden=tab!=0;
   $('cats').innerHTML=CATS.map((c,i)=>(c=='My Blocks'?lang=='ino':B.some(d=>d.c==i&&!d.x&&(d.lang||'ino')==lang))?`<button data-a="cat" data-x="${i}" class="${i==cat?'on':''}">${esc(c)}</button>`:'').join('');
   const it=$('items');
-  if(it.dataset.c!=cat){it.dataset.c=cat;it.scrollTop=0;it.innerHTML=B.map((d,i)=>d.c==cat&&!d.x?`<button data-a="add" data-x="${i}" style="--c:${COL[cat]}">${esc(d.label.replace(RE,f=>dflt(f)))}</button>`:'').join('')||'<p class="mut">Make blocks in the Custom tab.</p>'}
+  const key=lang+cat;if(it.dataset.c!==key){it.dataset.c=key;it.scrollTop=0;it.innerHTML=B.map((d,i)=>d.c==cat&&!d.x?`<button data-a="add" data-x="${i}" style="--c:${COL[cat]}">${esc(d.label.replace(RE,f=>dflt(f)))}</button>`:'').join('')||'<p class="mut">Make blocks in the Custom tab.</p>'}
 }
 function copy(s){
   if(window.Android)return Android.copy(s);
@@ -842,7 +844,11 @@ function libExtra(n){const i=EXAMPLES.findIndex(e=>e.split('\n')[0].split('|')[1
 function serial(t){mtext=(mtext+t).slice(-4000);const o=$('monitor');if(o){o.textContent=mtext;o.scrollTop=o.scrollHeight}}
 // Programs are stored by block label, so adding blocks in an update cannot scramble them
 function pack(l){return l.map(n=>({t:B[n.b].label,c:B[n.b].code,v:n.v,k:pack(n.k)}))}
-function unpack(l,g=lang){return(l||[]).map(o=>{let b=B.findIndex(d=>d.label==o.t&&d.code==o.c&&(d.lang||'ino')==g&&!d.x);if(b<0)b=B.findIndex(d=>d.label==o.t&&(d.lang||'ino')==g);if(b<0){const u={label:String(o.t),code:String(o.c)};C.push(u);reg(u);b=B.length-1;$('items').dataset.c=''}return{i:Math.random().toString(36).slice(2,9),b,v:(o.v||[]).map(String),k:unpack(o.k,g)}})}
+function unpack(l,g=lang){return(l||[]).map(o=>{const here=d=>(d.lang||'ino')==g,same=d=>d.label==o.t&&d.code==o.c;
+  let b=B.findIndex(d=>here(d)&&same(d)&&!d.x);
+  if(b<0){if(B.some(d=>!here(d)&&same(d)))return null;b=B.findIndex(d=>here(d)&&d.label==o.t)}
+  if(b<0){const u={label:String(o.t),code:String(o.c)};C.push(u);reg(u);b=B.length-1;$('items').dataset.c=''}
+  return{i:Math.random().toString(36).slice(2,9),b,v:(o.v||[]).map(String),k:unpack(o.k,g)}}).filter(Boolean)}
 function packP(p){return{s:pack(p.s),l:pack(p.l)}}
 function unpackP(p,g){return{s:unpack(p&&p.s,g),l:unpack(p&&p.l,g)}}
 document.addEventListener('change',e=>{const t=e.target;if(t.id!='popen'||!t.files[0])return;
@@ -941,7 +947,7 @@ document.addEventListener('pointerup',e=>{
   const d=drag;stop();
   if(!d.ghost)return;
   dragged=true;setTimeout(()=>dragged=false,60);
-  if(!d.to)return;
+  if(!d.to||(!d.id&&(B[+d.b].lang||'ino')!=lang))return;
   snap();
   const dest=d.to.list=='s'?P.s:d.to.list=='l'?P.l:where(d.to.list).n.k;
   let i=d.to.i,n;
